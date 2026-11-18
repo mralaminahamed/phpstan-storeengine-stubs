@@ -1699,7 +1699,28 @@ namespace StoreEngine\Classes {
         public function dispatch_hooks()
         {
         }
+        /**
+         * Whether this addon has no stored settings yet.
+         *
+         * Saving any other settings tab while the addon is inactive stores an empty
+         * placeholder (`''`) for the addon's key (see Ajax\Settings::populate_field_data()),
+         * so "unset" must cover an empty value, not only a missing key. Otherwise the
+         * defaults are never saved: the admin UI shows every toggle off while the
+         * storefront falls back to the defaults (e.g. the Instant Checkout button shows
+         * even though its toggles look disabled).
+         */
+        protected function is_settings_unset(): bool
+        {
+        }
         public function save_default_settings(): void
+        {
+        }
+        /**
+         * Repair add-ons that were activated before the empty placeholder was handled
+         * in save_default_settings(): persist the defaults once so the admin UI shows
+         * the same values the storefront uses.
+         */
+        public function maybe_save_missing_default_settings(): void
         {
         }
         public function update_settings_name(string $old_name): void
@@ -1718,6 +1739,267 @@ namespace StoreEngine\Addons\Ai {
         {
         }
         public function get_settings_fields(): array
+        {
+        }
+    }
+}
+namespace StoreEngine\Addons\BooksStationery {
+    final class Api
+    {
+        public static function init(): void
+        {
+        }
+    }
+}
+namespace StoreEngine\Addons\BooksStationery\Api {
+    final class SettingsController
+    {
+        const NS = 'storeengine/v1';
+        public static function init(): void
+        {
+        }
+        public static function register_routes(): void
+        {
+        }
+        public static function permission(): bool
+        {
+        }
+        public static function fetch()
+        {
+        }
+        public static function update(\WP_REST_Request $request)
+        {
+        }
+    }
+}
+namespace StoreEngine\Addons\BooksStationery {
+    final class BooksStationery extends \StoreEngine\Classes\AbstractAddon
+    {
+        use \StoreEngine\Traits\Singleton;
+        protected string $addon_name = 'books-stationery';
+        public function define_constants()
+        {
+        }
+        public function init_addon()
+        {
+        }
+        public function addon_activation_hook()
+        {
+        }
+        public function addon_deactivation_hook()
+        {
+        }
+    }
+}
+namespace StoreEngine\Addons\BooksStationery\Classes {
+    /**
+     * One-time move of the old Retail "Books" text meta (author / publisher /
+     * language / stationery brand) into the real taxonomies. Idempotent: a product
+     * is only touched while it still carries the legacy meta, and the legacy meta is
+     * kept (as a backup) once its term is attached.
+     */
+    final class Migration
+    {
+        const FLAG = 'storeengine_books_stationery_migrated';
+        public static function init(): void
+        {
+        }
+        public static function maybe_run(): void
+        {
+        }
+        public static function run(): void
+        {
+        }
+    }
+    /**
+     * Read / write a product's books & stationery data in one shape, for the POS
+     * (desktop, mobile and the web till) which does not go through the product editor.
+     *
+     * Shape: { terms: { author|publisher|language: [ {id,name} ] }, meta: { key: value } }
+     * On write, a term may be an id or a name; unknown names create the term.
+     */
+    final class ProductBridge
+    {
+        public static function active(): bool
+        {
+        }
+        /** @return array<string,string> request key => taxonomy */
+        private static function term_map(): array
+        {
+        }
+        public static function read(int $product_id): array
+        {
+        }
+        public static function apply(int $product_id, $payload): void
+        {
+        }
+        /** All terms of the three book taxonomies, for the till's pickers. */
+        public static function all_terms(): array
+        {
+        }
+    }
+    /**
+     * Plain product meta for the non-taxonomy fields, so a catalogue travels with
+     * the product (REST, export, the till). Registered even when a section is off,
+     * so data survives toggling.
+     */
+    final class ProductFields
+    {
+        public const META_ISBN = '_storeengine_book_isbn';
+        public const META_PAGES = '_storeengine_book_pages';
+        public const META_EDITION = '_storeengine_book_edition';
+        public const META_BINDING = '_storeengine_book_binding';
+        // paperback | hardcover | other
+        public const META_PUB_DATE = '_storeengine_book_publication_date';
+        // Y-m-d
+        public const META_SERIES = '_storeengine_book_series';
+        public const META_SERIES_NO = '_storeengine_book_series_no';
+        public const META_TRANSLATOR = '_storeengine_book_translator';
+        public const META_ILLUSTRATOR = '_storeengine_book_illustrator';
+        public const META_FLAP = '_storeengine_book_flap';
+        public const META_ST_MODEL = '_storeengine_stationery_model';
+        public const META_ST_SIZE = '_storeengine_stationery_size';
+        public const META_ST_COLOR = '_storeengine_stationery_color';
+        public const META_ST_PACK = '_storeengine_stationery_pack';
+        public const META_ST_PACK_UNIT = '_storeengine_stationery_pack_unit';
+        // pcs | sheets | ml | g
+        public const META_ST_MATERIAL = '_storeengine_stationery_material';
+        public const META_ST_GSM = '_storeengine_stationery_gsm';
+        public const META_ST_RULING = '_storeengine_stationery_ruling';
+        public const META_ST_INK = '_storeengine_stationery_ink_color';
+        public const META_ST_TIP = '_storeengine_stationery_tip_size';
+        /** Legacy text keys, read only by the migration into taxonomies. */
+        public const LEGACY_AUTHOR = '_storeengine_book_author';
+        public const LEGACY_PUBLISHER = '_storeengine_book_publisher';
+        public const LEGACY_LANGUAGE = '_storeengine_book_language';
+        public const LEGACY_BRAND = '_storeengine_stationery_brand';
+        /** @return array<string,string> meta key => REST type */
+        public static function fields(): array
+        {
+        }
+        public static function init(): void
+        {
+        }
+        public static function register_meta(): void
+        {
+        }
+        public static function add_script_data(array $data): array
+        {
+        }
+    }
+    /**
+     * Two independent sections, Books and Stationery, each with its own on/off and
+     * per-feature toggles. Stationery needs the Brand addon: without it the section
+     * is reported as disabled whatever was saved.
+     */
+    final class Settings
+    {
+        const OPTION = 'storeengine_books_stationery_settings';
+        /** Book feature keys. author / publisher / language are taxonomies, the rest product meta. */
+        public const BOOK_FEATURES = ['author', 'publisher', 'language', 'isbn', 'pages', 'edition', 'binding', 'publication_date', 'series', 'translator', 'illustrator', 'flap'];
+        /** Stationery feature keys. `brand` is the Brand addon taxonomy. */
+        public const STATIONERY_FEATURES = ['brand', 'model', 'size', 'color', 'pack', 'material', 'paper', 'writing'];
+        private static function raw(): array
+        {
+        }
+        private static function features(string $section, array $keys, array $saved): array
+        {
+        }
+        public static function brand_addon_active(): bool
+        {
+        }
+        public static function all(): array
+        {
+        }
+        public static function update(array $values): array
+        {
+        }
+        public static function books_enabled(): bool
+        {
+        }
+        public static function stationery_enabled(): bool
+        {
+        }
+        public static function book_feature(string $key): bool
+        {
+        }
+        public static function stationery_feature(string $key): bool
+        {
+        }
+        /** Compact map the product editor, the POS and the web till read. */
+        public static function public_config(): array
+        {
+        }
+    }
+    /**
+     * Shop archive filters for Publisher and Language. Same pipeline the Brand
+     * addon uses: a widget in `storeengine/archive/product_filter_widgets`, plain
+     * checkboxes (name = request key) that ssr.js posts with the archive AJAX call,
+     * and a tax_query added in `storeengine/product_filter_args`.
+     * A filter shows only while the Books section and its own feature switch are on.
+     */
+    final class Storefront
+    {
+        /** @return array<string,array{taxonomy:string,label:string,order:int}> request key => config */
+        private static function filters(): array
+        {
+        }
+        public static function init(): void
+        {
+        }
+        public static function details_shortcode(): string
+        {
+        }
+        /**
+         * Specification rows for a product: label => value (already plain text).
+         * Only enabled features with a saved value appear.
+         *
+         * @return array<string,string>
+         */
+        public static function get_rows(int $product_id): array
+        {
+        }
+        private static bool $rendered = false;
+        public static function render_details(): void
+        {
+        }
+        public static function register_widgets($config)
+        {
+        }
+        private static function render_widget(string $key, string $taxonomy, string $label): void
+        {
+        }
+        public static function apply_filters($args)
+        {
+        }
+    }
+    /**
+     * The three book taxonomies. They exist whenever the addon is active (they are
+     * not user-defined), so a catalogue keeps its terms if a section is toggled off.
+     */
+    final class Taxonomies
+    {
+        public const AUTHOR = 'storeengine_book_author';
+        public const PUBLISHER = 'storeengine_book_publisher';
+        public const LANGUAGE = 'storeengine_book_language';
+        /** Owned by the Brand addon. */
+        public const BRAND = 'storeengine_product_brand';
+        public static function init(): void
+        {
+        }
+        /** @return array<string,array{slug:string,singular:string,plural:string}> */
+        public static function definitions(): array
+        {
+        }
+        public static function register(): void
+        {
+        }
+        /** Authors / Publishers / Languages sit under Products (folded by core's menu groups), each only while its feature is on. */
+        public static function register_menu_items(array $menu): array
+        {
+        }
+        /** @return string[] */
+        public static function book_taxonomies(): array
         {
         }
     }
@@ -3315,6 +3597,18 @@ namespace StoreEngine\Addons\Csv\Ajax {
          * Vendors get scoped to their own data; admin/shop_manager get everything.
          */
         protected function vendor_scope_user_id(): int
+        {
+        }
+        const OWNER_OPTION = 'storeengine_csv_export_owners';
+        /** Unguessable filename component so export files cannot be enumerated. */
+        protected static function random_token(): string
+        {
+        }
+        /** Record which user created an export file (kept for 7 days). */
+        protected static function remember_owner(string $filename)
+        {
+        }
+        protected static function can_download(string $filename): bool
         {
         }
         public function file_download(array $payload)
@@ -4983,7 +5277,7 @@ namespace StoreEngine\Addons\Csv\Utils {
         public static function generate_unique_username($first_name, $last_name): string
         {
         }
-        public static function validate_data_type(string $type = null)
+        public static function validate_data_type(?string $type = null)
         {
         }
     }
@@ -5934,7 +6228,7 @@ namespace StoreEngine\Addons\Email\Traits {
         private function get_email_subject(\StoreEngine\Classes\Order $order, $email_subject = '')
         {
         }
-        protected function get_hook_name(string $suffix = null): string
+        protected function get_hook_name(?string $suffix = null): string
         {
         }
     }
@@ -8581,7 +8875,14 @@ namespace StoreEngine\Addons\FunnelBuilder {
         {
         }
         /** A single feature/benefit cell: an emoji, a bold title and a short blurb. */
-        protected static function feature(string $emoji, string $title, string $text): string
+        protected static function feature(string $icon, string $title, string $text): string
+        {
+        }
+        /**
+         * Inline SVG feature icon (used instead of emoji so it renders the same
+         * on every OS and inherits the theme text colour).
+         */
+        protected static function icon(string $name): string
         {
         }
         protected static function bullet_list(array $items): string
@@ -10903,6 +11204,9 @@ namespace StoreEngine\Addons\MigrationTool\Migration\Woocommerce {
         {
         }
         private function get_order_data(bool $count = false)
+        {
+        }
+        protected function is_hpos_enabled(): bool
         {
         }
         protected function prepare_db_ids(?array $ids): array
@@ -13469,7 +13773,7 @@ namespace StoreEngine\Addons\Paddle {
         public function verify_config(array $config)
         {
         }
-        public function is_currency_supported(string $currency = null): bool
+        public function is_currency_supported(?string $currency = null): bool
         {
         }
         public function is_available(): bool
@@ -13878,7 +14182,7 @@ namespace StoreEngine\Addons\Paypal {
         public function verify_config(array $config)
         {
         }
-        public function is_currency_supported(string $currency = null): bool
+        public function is_currency_supported(?string $currency = null): bool
         {
         }
         public function is_available(): bool
@@ -14256,7 +14560,7 @@ namespace StoreEngine\Addons\Razorpay {
         public function verify_config(array $config)
         {
         }
-        public function is_currency_supported(string $currency = null): bool
+        public function is_currency_supported(?string $currency = null): bool
         {
         }
         public function is_available(): bool
@@ -16472,7 +16776,7 @@ namespace StoreEngine\Addons\Stripe {
         public function verify_config(array $config)
         {
         }
-        public function is_currency_supported(string $currency = null): bool
+        public function is_currency_supported(?string $currency = null): bool
         {
         }
         public function is_available(): bool
@@ -17459,6 +17763,19 @@ namespace StoreEngine\Classes {
          * @see read_data
          * @see get_meta
          */
+        /**
+         * Call a WP meta API function with StoreEngine's meta tables bound to $wpdb.
+         *
+         * WooCommerce registers the same $wpdb properties (order_itemmeta, payment_tokenmeta), so they can't stay bound to our tables globally.
+         *
+         * @param string $function WP meta function name.
+         * @param mixed  ...$args  Function arguments.
+         *
+         * @return mixed
+         */
+        protected function meta_api(string $function, ...$args)
+        {
+        }
         protected function get_metadata(string $key = '', bool $single = true)
         {
         }
@@ -23090,7 +23407,7 @@ namespace StoreEngine\Addons\Stripe {
         public function get_setup_intent(string $setup_intent_id): \StoreEngine\Stripe\SetupIntent
         {
         }
-        public function get_setup_intents(array $params = null): \StoreEngine\Stripe\Collection
+        public function get_setup_intents(?array $params = null): \StoreEngine\Stripe\Collection
         {
         }
         public function getClient(): ?\StoreEngine\Stripe\StripeClient
@@ -25946,7 +26263,7 @@ namespace StoreEngine\Addons\Subscription\Classes {
         public static function change_users_subscription(\StoreEngine\Addons\Subscription\Classes\Subscription $subscription, $new_status)
         {
         }
-        public static function get_account_subscription_actions(\StoreEngine\Addons\Subscription\Classes\Subscription $subscription, int $user_id = null): array
+        public static function get_account_subscription_actions(\StoreEngine\Addons\Subscription\Classes\Subscription $subscription, ?int $user_id = null): array
         {
         }
     }
@@ -26246,10 +26563,28 @@ namespace StoreEngine\Addons\Subscription\Events {
         public static function init(): void
         {
         }
+        /**
+         * Legacy end-of-term renewal action.
+         *
+         * New subscriptions no longer schedule this hook — renewals are driven by
+         * SubscriptionScheduler (`storeengine/subscription/scheduled_payment` on
+         * next_payment_date). This handler only drains actions queued by older
+         * versions, and must never produce a second renewal order or re-price the
+         * subscription from the product's current price.
+         *
+         * @param int $id Subscription ID.
+         */
         public function update_subscription(int $id): void
         {
         }
-        public function create_new_order(\StoreEngine\Addons\Subscription\Classes\Subscription $subscription): \StoreEngine\Classes\Order
+        /**
+         * Build the renewal order from the subscription's own line items and
+         * totals (the price the customer signed up at), never from the product's
+         * current price.
+         *
+         * @return \StoreEngine\Classes\Order|\WP_Error
+         */
+        public function create_new_order(\StoreEngine\Addons\Subscription\Classes\Subscription $subscription)
         {
         }
     }
@@ -26726,6 +27061,42 @@ namespace StoreEngine\Addons\Webhooks\Classes {
         }
     }
     /**
+     * One-time prompt to rotate webhook credentials.
+     *
+     * Up to 2.7.0 webhook secrets and incoming endpoint keys were readable through
+     * the public REST API. Values read before the update still sign valid
+     * deliveries, so admins are asked to rotate them. Rotation is not automatic:
+     * it changes incoming URLs and outgoing secrets, which every connected service
+     * has to be updated with.
+     */
+    class SecretRotationNotice
+    {
+        const DONE_OPTION = 'storeengine_webhook_secrets_rotated_2_7_2';
+        const ACTION = 'storeengine_rotate_webhook_secrets';
+        public static function init()
+        {
+        }
+        protected static function has_webhooks(): bool
+        {
+        }
+        protected static function action_url(array $args = []): string
+        {
+        }
+        /**
+         * Shown inside StoreEngine admin pages through the shared Notices API
+         * (StoreEngine pages strip plain admin_notices).
+         */
+        public function register()
+        {
+        }
+        public function handle()
+        {
+        }
+        public static function rotate_all()
+        {
+        }
+    }
+    /**
      * Shared handling for webhook signing secrets (outgoing and incoming).
      */
     class Secret
@@ -27128,7 +27499,10 @@ namespace StoreEngine\Addons\Webhooks\Incoming {
         public static function register_routes(): void
         {
         }
-        public function admin_permission(): bool
+        /**
+         * @return true|\WP_Error WP_Error carries the 401/403 status for the REST response.
+         */
+        public function admin_permission()
         {
         }
         /**
@@ -28656,6 +29030,18 @@ namespace StoreEngine {
     class Ajax
     {
         public static function init()
+        {
+        }
+        /**
+         * Hand a logged-in user a fresh ajax nonce.
+         *
+         * The nonce baked into an admin page goes stale once the page has been open
+         * past the nonce lifetime (or the login session changed), after which every
+         * ajax save fails with "Invalid nonce.". The admin app calls this once to
+         * recover and retries the request. Logged-in only (no `nopriv` hook), so
+         * guests can't mint nonces from it.
+         */
+        public function refresh_nonce()
         {
         }
         public function dispatch_hooks()
@@ -30896,6 +31282,15 @@ namespace StoreEngine\API {
         public function set_default_payment_method(\WP_REST_Request $request)
         {
         }
+        /**
+         * Load a token, treating a missing/unreadable one as "not found".
+         *
+         * PaymentTokens::get_token() falls back to the card token class for an
+         * unknown id, and that class throws when the row does not exist.
+         */
+        private function find_token(int $token_id): ?\StoreEngine\API\PaymentToken
+        {
+        }
     }
     class Payment extends \StoreEngine\API\AbstractRestApiController
     {
@@ -31971,6 +32366,18 @@ namespace StoreEngine {
         public static function init()
         {
         }
+        /**
+         * Register the plain files in assets/js and assets/css (no build step). Scripts
+         * are enqueued by the screen/template that needs them; the small shared
+         * stylesheet is enqueued everywhere (it holds the admin menu rule too).
+         */
+        public static function register_static_assets(): void
+        {
+        }
+        /** Make sure a static handle is registered even when called before the enqueue hooks ran. */
+        public static function enqueue_static(string $handle, bool $is_style = false): void
+        {
+        }
         public function enqueue_admin_menu_css($hook)
         {
         }
@@ -32071,9 +32478,6 @@ namespace StoreEngine {
         {
         }
         public function display_price_placeholder()
-        {
-        }
-        public function backend_inline_style()
         {
         }
     }
@@ -34786,7 +35190,7 @@ namespace StoreEngine\Classes {
         public function get_count(): int
         {
         }
-        public function get_cart_item_by_product(int $product_id, int $price_id = null): ?\StoreEngine\Classes\CartItem
+        public function get_cart_item_by_product(int $product_id, ?int $price_id = null): ?\StoreEngine\Classes\CartItem
         {
         }
         /**
@@ -38598,10 +39002,10 @@ namespace StoreEngine\Classes\Exceptions {
         public static function from_wp_error(\WP_Error $wp_error): self
         {
         }
-        public static function convert_exception(\Throwable $exception, string $wp_code = null, int $error_code = null, $data = null): self
+        public static function convert_exception(\Throwable $exception, ?string $wp_code = null, ?int $error_code = null, $data = null): self
         {
         }
-        public static function from_stripe_api_error(\StoreEngine\Stripe\Exception\ApiErrorException $exception, string $wp_code, array $extra = null): self
+        public static function from_stripe_api_error(\StoreEngine\Stripe\Exception\ApiErrorException $exception, string $wp_code, ?array $extra = null): self
         {
         }
     }
@@ -38629,7 +39033,7 @@ namespace StoreEngine\Classes\Exceptions {
     }
     class StoreEngineInvalidOrderStatusTransitionException extends \StoreEngine\Classes\Exceptions\StoreEngineException
     {
-        public static function invalid_order_status_transition(string $from_status, string $trigger, string $from_class = null): \StoreEngine\Classes\Exceptions\StoreEngineInvalidOrderStatusTransitionException
+        public static function invalid_order_status_transition(string $from_status, string $trigger, ?string $from_class = null): \StoreEngine\Classes\Exceptions\StoreEngineInvalidOrderStatusTransitionException
         {
         }
     }
@@ -39198,7 +39602,7 @@ namespace StoreEngine\Classes {
          *
          * @throws \StoreEngine\Classes\Exceptions\StoreEngineInvalidArgumentException
          */
-        public function __construct($query = '', string $type = null)
+        public function __construct($query = '', ?string $type = null)
         {
         }
         protected function get_return_type($result)
@@ -42162,7 +42566,7 @@ namespace StoreEngine\Classes {
          *
          * @return AbstractProduct
          */
-        public static function getProduct(int $product_id = 0, string $product_type = null)
+        public static function getProduct(int $product_id = 0, ?string $product_type = null)
         {
         }
         public function get_product_by_price_id(int $price_id)
@@ -42771,6 +43175,7 @@ namespace StoreEngine\Classes {
     {
         const MIGRATION_OPTION = 'storeengine_role_migration_v2';
         const MIGRATION_V3_OPTION = 'storeengine_role_migration_v3';
+        const MIGRATION_V4_OPTION = 'storeengine_role_migration_v4';
         public static function add_customer_role()
         {
         }
@@ -42799,6 +43204,15 @@ namespace StoreEngine\Classes {
          * Administrators keep the cap (granted via admin_extra_caps()).
          */
         public static function migrate_caps_v3(): void
+        {
+        }
+        /**
+         * One-shot migration that REVOKES the core `edit_posts` capability from the
+         * `storeengine_customer` role. Customers never need it, and it let them create
+         * and edit their own draft posts through the REST API. Idempotent via
+         * `storeengine_role_migration_v4`.
+         */
+        public static function migrate_caps_v4(): void
         {
         }
     }
@@ -46919,6 +47333,25 @@ namespace StoreEngine {
         public function wpdb_table_fix()
         {
         }
+        /**
+         * Meta tables whose $wpdb property is also registered by WooCommerce.
+         *
+         * The WP meta API resolves the table from `$wpdb->{$meta_type}meta`, so both plugins can't hold these permanently.
+         * They are bound to our tables only while our own meta calls run, see with_meta_tables().
+         */
+        const SHARED_META_TABLES = ['order_itemmeta' => 'storeengine_order_item_meta', 'payment_tokenmeta' => 'storeengine_payment_tokenmeta'];
+        /**
+         * Run a callback with StoreEngine's order item / payment token meta tables bound to $wpdb, then restore.
+         *
+         * When nothing else owned the property (WooCommerce inactive), our table is left bound.
+         *
+         * @param callable $callback Callback.
+         *
+         * @return mixed
+         */
+        public static function with_meta_tables(callable $callback)
+        {
+        }
         public static function create_initial_custom_table()
         {
         }
@@ -48603,6 +49036,14 @@ namespace StoreEngine {
          * the list queries use the column only when the flag is set.
          */
         public function migrate_attribute_order_column()
+        {
+        }
+        /**
+         * Move stores still on the old default brand blue (#008DFF) to the new
+         * StoreEngine blue (#2767FF). A colour the merchant chose themselves is
+         * left alone. Flag-gated so it runs once, even without a version bump.
+         */
+        public function migrate_brand_color_2767ff()
         {
         }
         /**
@@ -53872,7 +54313,7 @@ namespace StoreEngine\Utils\traits {
          * The extension for the MaxMind database.
          */
         public static string $maxmind_db_ext = '.mmdb';
-        public static function maxmind_locate_ip(array $data, string $ip_address = null): array
+        public static function maxmind_locate_ip(array $data, ?string $ip_address = null): array
         {
         }
         /**
@@ -53900,7 +54341,7 @@ namespace StoreEngine\Utils\traits {
          *
          * @param ?string $new_db The path to the new database file. Null will fetch a new archive.
          */
-        public static function update_maxmind_db(string $new_db = null)
+        public static function update_maxmind_db(?string $new_db = null)
         {
         }
         public static function get_maxmind_db_path(): string
@@ -54571,7 +55012,7 @@ namespace StoreEngine\Utils {
          *
          * @return string
          */
-        public static function get_page_permalink(string $page, string $fallback = null): string
+        public static function get_page_permalink(string $page, ?string $fallback = null): string
         {
         }
         public static function get_dashboard_url(): string
@@ -54616,7 +55057,7 @@ namespace StoreEngine\Utils {
         public static function get_account_endpoint_url(string $endpoint, $value = ''): ?string
         {
         }
-        public static function get_current_dashboard_endpoint_url(string $endpoint = null, $value = ''): string
+        public static function get_current_dashboard_endpoint_url(?string $endpoint = null, $value = ''): string
         {
         }
         /**
@@ -54625,6 +55066,17 @@ namespace StoreEngine\Utils {
          * @return string
          */
         public static function customer_edit_account_url(): string
+        {
+        }
+        /**
+         * REST nonce for logged-in users only.
+         *
+         * Guests do not need a REST nonce (public routes work without it) and a nonce
+         * baked into page-cached HTML expires, turning valid guest requests into 403s.
+         *
+         * @return string
+         */
+        public static function rest_nonce(): string
         {
         }
         /**
@@ -55247,7 +55699,7 @@ namespace StoreEngine\Utils {
         public static function array_any(array $arr, callable $predicate): bool
         {
         }
-        public static function masked_key_preview(string $key, string $name = null, $args = [])
+        public static function masked_key_preview(string $key, ?string $name = null, $args = [])
         {
         }
         /**
@@ -57173,7 +57625,7 @@ namespace {
      * @return void
      * @since 1.6.9
      */
-    function storeengine_dashboard_collection_query_pagination(\StoreEngine\Classes\AbstractCollection $query, string $endpoint = \null)
+    function storeengine_dashboard_collection_query_pagination(\StoreEngine\Classes\AbstractCollection $query, ?string $endpoint = \null)
     {
     }
     function storeengine_single_product_feedback()
@@ -57458,7 +57910,7 @@ namespace {
      *
      * @return void
      */
-    function storeengine_render_dashboard_action_buttons(array $actions, string $type = 'order', string $menu_name = \null, bool $split = \true): void
+    function storeengine_render_dashboard_action_buttons(array $actions, string $type = 'order', ?string $menu_name = \null, bool $split = \true): void
     {
     }
     /**
@@ -57472,7 +57924,7 @@ namespace {
     function storeengine_render_icon(string $icon, $args = '')
     {
     }
-    function storeengine_print_dropdown_action_button(string $key, array $action, string $type = \null): void
+    function storeengine_print_dropdown_action_button(string $key, array $action, ?string $type = \null): void
     {
     }
     function storeengine_direct_checkout_url_params()
