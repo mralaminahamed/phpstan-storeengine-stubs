@@ -2473,7 +2473,7 @@ namespace StoreEngine\Addons\Captcha\Providers {
         }
         /**
          * Explicit render, so the badge can sit inline in each protected form
-         * instead of floating in the corner (see assets/captcha.js).
+         * instead of floating in the corner (see assets/addons/captcha/captcha.js).
          */
         public function script_url(string $onload): string
         {
@@ -5418,6 +5418,39 @@ namespace StoreEngine\Addons\Csv\Utils {
         {
         }
     }
+    class SafeCsv
+    {
+        /** A leading character that makes a spreadsheet read the cell as a formula. */
+        const FORMULA_START = '[=+\-@\t\r\n]';
+        /**
+         * Write one row, quoting any cell a spreadsheet would run with a leading '.
+         *
+         * The empty escape character matters: PHP's default backslash lets a value
+         * such as `\",=cmd` break out of its cell.
+         *
+         * @param resource $handle Open stream.
+         * @param array    $row    Cells.
+         */
+        public static function write($handle, array $row): void
+        {
+        }
+        /**
+         * Read one row, undoing what write() added.
+         *
+         * @param resource $handle Open stream.
+         *
+         * @return array|false
+         */
+        public static function read($handle)
+        {
+        }
+        public static function escape($value)
+        {
+        }
+        public static function unescape($value)
+        {
+        }
+    }
 }
 namespace StoreEngine\Addons\Donation\API {
     class Register extends \StoreEngine\API\AbstractRestApiController
@@ -6778,6 +6811,24 @@ namespace StoreEngine\Addons\Email {
          * @var \StoreEngine\Classes\EmailLog|null
          */
         protected ?\StoreEngine\Classes\EmailLog $pending = null;
+        /**
+         * Row the next captured send is written into, instead of a new one.
+         *
+         * @var \StoreEngine\Classes\EmailLog|null
+         */
+        protected ?\StoreEngine\Classes\EmailLog $resending = null;
+        /**
+         * Record the next send on an existing row (manual resend). Pass null to cancel.
+         */
+        public function resend_into(?\StoreEngine\Classes\EmailLog $log): void
+        {
+        }
+        /**
+         * True while no send has claimed the row passed to resend_into().
+         */
+        public function has_unsent_resend(): bool
+        {
+        }
         protected function __construct()
         {
         }
@@ -7015,6 +7066,15 @@ namespace StoreEngine\Addons\Email\order {
         public function send_order_email(\StoreEngine\Classes\Order $order)
         {
         }
+        /**
+         * Send again only the message one log row stands for: the admin's or the customer's.
+         *
+         * @param string $audience 'admin', 'customer', or '' for rows logged without it.
+         * @param string $subject  Subject on the row, to tell those older rows apart.
+         */
+        public function resend(\StoreEngine\Classes\Order $order, string $audience, string $subject): void
+        {
+        }
         private function send_admin_mail(\StoreEngine\Classes\Order $order, array $settings)
         {
         }
@@ -7053,7 +7113,13 @@ namespace StoreEngine\Addons\Email\order {
         use \StoreEngine\Addons\Email\Traits\Email {
             \StoreEngine\Addons\Email\Traits\Email::__construct as private __EmailConstruct;
         }
-        public function __construct()
+        public function __construct(string $email_name = 'order_invoice')
+        {
+        }
+        /**
+         * Email the customer a quotation (PDF attached). Returns false when it could not be sent.
+         */
+        public function send_quotation(\StoreEngine\Classes\Order $order): bool
         {
         }
         public function send_email(\StoreEngine\Classes\Order $order)
@@ -7187,6 +7253,13 @@ namespace StoreEngine\Addons\Email\order {
         public function send_mail($order_id, $old_status, $new_status, \StoreEngine\Classes\Order $order)
         {
         }
+        /**
+         * Send the status email for one transition, without the checkout and
+         * duplicate guards of the status_changed hook. Also used by manual resend.
+         */
+        public function dispatch(\StoreEngine\Classes\Order $order, string $old_status, string $new_status): void
+        {
+        }
     }
 }
 namespace StoreEngine\Addons\Email {
@@ -7199,6 +7272,14 @@ namespace StoreEngine\Addons\Email {
         {
         }
         protected function register_core_handlers()
+        {
+        }
+        /**
+         * The change that put the order in its current status, read from its notes.
+         *
+         * @return string[] Old and new status, or two empty strings when unknown.
+         */
+        protected function last_status_change(\StoreEngine\Classes\Order $order): array
         {
         }
         public function get_handler(string $email_type): ?callable
@@ -8978,6 +9059,7 @@ namespace StoreEngine\Addons\FunnelBuilder {
     {
         const PAGE_META_FUNNEL = '_storeengine_funnel_id';
         const PAGE_META_STEP = '_storeengine_funnel_step_id';
+        const PAGE_META_GENERATED = '_storeengine_funnel_page_generated';
         public static function init()
         {
         }
@@ -9004,8 +9086,8 @@ namespace StoreEngine\Addons\FunnelBuilder {
         /**
          * A ready-to-edit starter design per step type. Every step is seeded with a
          * complete, on-brand page — hero, supporting sections and the functional
-         * funnel blocks — using core Gutenberg blocks so it renders with just WordPress
-         * (aBlocks, when present, upgrades the funnel blocks to styled native ones).
+         * funnel blocks — using core Gutenberg blocks and StoreEngine's own, so it
+         * needs no other plugin.
          *
          * The merchant lands on a designed page they can tweak, instead of a blank
          * canvas.
@@ -9014,6 +9096,15 @@ namespace StoreEngine\Addons\FunnelBuilder {
          * @param string $blueprint Blueprint id, used to pick the hero copy.
          */
         protected static function starter_content(string $type, string $blueprint = ''): string
+        {
+        }
+        /**
+         * Markup of one of the funnel builder's blocks (see NativeBlocks).
+         *
+         * @param string $name       Block name without the `storeengine/` prefix.
+         * @param array  $attributes Block attributes.
+         */
+        protected static function funnel_block(string $name, array $attributes = []): string
         {
         }
         /**
@@ -9053,6 +9144,10 @@ namespace StoreEngine\Addons\FunnelBuilder {
         }
         /** Flex group that centers its inline children (used to center CTA buttons). */
         protected static function center(string $inner): string
+        {
+        }
+        /** Centered column: the accept button with the decline link under it. */
+        protected static function stack(string $inner): string
         {
         }
         /** Equal-width columns row. Each entry is the inner markup of one column. */
@@ -9110,6 +9205,28 @@ namespace StoreEngine\Addons\FunnelBuilder {
          * A funnel button anchor (accept / skip / next-step).
          */
         protected function button_html(string $modifier, string $label, string $url, int $step_id = 0): string
+        {
+        }
+        /**
+         * A funnel checkout step is a checkout page, so checkout-only styles and
+         * scripts (savings badges, coupon extras…) load on it too.
+         *
+         * @param bool $is_checkout Whether the request is already a checkout page.
+         */
+        public function mark_checkout_step($is_checkout)
+        {
+        }
+        /**
+         * Whether this step shows a one-click offer (Pro adds its charging buttons
+         * through the offer filter). A plain link would skip the charge.
+         */
+        protected static function has_one_click_offer(\StoreEngine\Addons\FunnelBuilder\Classes\FunnelStep $step): bool
+        {
+        }
+        /**
+         * An accept / decline button that Pro's one-click script handles.
+         */
+        protected function one_click_button_html(string $modifier, string $action, string $label, int $step_id): string
         {
         }
         /**
@@ -9225,6 +9342,46 @@ namespace StoreEngine\Addons\FunnelBuilder {
         {
         }
         /**
+         * Whether this is an upsell / downsell step without a product to offer:
+         * none chosen, or the chosen one is gone or unpublished.
+         */
+        protected static function is_missing_offer(\StoreEngine\Addons\FunnelBuilder\Classes\FunnelStep $step): bool
+        {
+        }
+        /**
+         * Whether this is a checkout step without a product to sell. The Store
+         * Checkout funnel is left out: it sells whatever is in the cart.
+         */
+        protected static function is_missing_checkout_product(\StoreEngine\Addons\FunnelBuilder\Classes\FunnelStep $step): bool
+        {
+        }
+        /**
+         * Whether the price exists and belongs to a published product.
+         */
+        protected static function is_sellable_price(int $price_id): bool
+        {
+        }
+        /**
+         * Whether an add-on keeps this step's offer from the current visitor.
+         * The editor always shows the offer.
+         */
+        protected static function is_offer_withheld(\StoreEngine\Addons\FunnelBuilder\Classes\FunnelStep $step): bool
+        {
+        }
+        /**
+         * What takes the offer's place when there is nothing to sell: only the way
+         * past the step.
+         */
+        protected function decline_only_html(): string
+        {
+        }
+        /**
+         * A short notice in place of a step's content.
+         */
+        protected static function unavailable_html(string $title, string $text): string
+        {
+        }
+        /**
          * Product image + name markup for an offer step, resolved from the offered
          * price id. Returns '' when no product is configured or it can't be loaded.
          * Uses the shared order-item classes so the aBlocks Funnel Offer block's image
@@ -9336,6 +9493,26 @@ namespace StoreEngine\Addons\FunnelBuilder {
         {
         }
         public static function install_tables(): void
+        {
+        }
+    }
+    class NativeBlocks
+    {
+        const CATEGORY = 'storeengine-funnel';
+        public static function init()
+        {
+        }
+        public static function register()
+        {
+        }
+        /**
+         * Tell the editor which funnel step the page being edited belongs to, so
+         * each funnel block can explain where its content is set up and link there.
+         */
+        public static function editor_data()
+        {
+        }
+        public static function category($categories)
         {
         }
     }
@@ -10080,6 +10257,52 @@ namespace StoreEngine\Addons\Inventory {
     }
 }
 namespace StoreEngine\Addons\Invoice\Ajax {
+    class Design extends \StoreEngine\Classes\AbstractAjaxHandler
+    {
+        protected string $namespace = STOREENGINE_PLUGIN_SLUG . '_invoice';
+        public function __construct()
+        {
+        }
+        public function get_design(array $payload)
+        {
+        }
+        public function save_design(array $payload)
+        {
+        }
+        public function reset_design(array $payload)
+        {
+        }
+        /**
+         * Block previews for the editor canvas, following the unsaved options.
+         */
+        public function canvas_design(array $payload)
+        {
+        }
+        /**
+         * Code mode: the unsaved HTML and CSS filled with sample data, for the editor's live preview.
+         */
+        public function render_code_design(array $payload)
+        {
+        }
+        /**
+         * A PDF of the unsaved design with made-up order data, base64 encoded.
+         */
+        public function preview_design(array $payload)
+        {
+        }
+        protected function type(array $payload): string
+        {
+        }
+        protected function design(array $payload): array
+        {
+        }
+        protected function block_previews(string $type, array $design): array
+        {
+        }
+        protected function editor_data(string $type): array
+        {
+        }
+    }
     class Email extends \StoreEngine\Classes\AbstractAjaxHandler
     {
         protected string $namespace = STOREENGINE_PLUGIN_SLUG . '_invoice';
@@ -10091,6 +10314,13 @@ namespace StoreEngine\Addons\Invoice\Ajax {
          * so the admin UI can surface a reconcile action. Read-only.
          */
         public function get_invoice_tax_status(array $payload)
+        {
+        }
+        /**
+         * Send a draft order to its customer as a quotation. The order moves to the `quotation` status (it is not a sale
+         * yet), whoever made it: a POS cashier or someone in the admin.
+         */
+        public function send_quotation_customer(array $payload)
         {
         }
         public function send_invoice_customer(array $payload)
@@ -10159,6 +10389,431 @@ namespace StoreEngine\Addons\Invoice\Ajax {
         }
     }
 }
+namespace StoreEngine\Addons\Invoice\Design {
+    class Designs
+    {
+        const OPTION = 'storeengine_document_designs';
+        /** Fields a design may hide, per document type. */
+        const HIDEABLE = ['invoice' => ['seller_email', 'customer_email', 'customer_phone', 'ship_to', 'payment_method', 'payment_status', 'images', 'item_details', 'unit_price', 'tax_column', 'tax_summary', 'note'], 'packing-slip' => ['customer_email', 'customer_phone', 'images', 'sku', 'item_details', 'note'], 'delivery-note' => ['customer_phone', 'sku', 'item_details'], 'receipt' => ['seller_email', 'customer_email', 'customer_phone', 'payment_method', 'payment_status', 'item_details', 'unit_price', 'tax_column', 'tax_summary', 'note'], 'quotation' => ['seller_email', 'customer_email', 'customer_phone', 'images', 'item_details', 'unit_price', 'tax_column', 'note']];
+        const CORE_BLOCKS = ['columns', 'column', 'text', 'heading', 'image', 'divider', 'spacer'];
+        const DOCUMENT_BLOCKS = ['se_header', 'se_logo', 'se_doc_info', 'se_addresses', 'se_order_info', 'se_items', 'se_totals', 'se_tax_summary', 'se_legal', 'se_note', 'se_signatures', 'se_qr', 'se_payments', 'se_footer'];
+        public static function types(): array
+        {
+        }
+        public static function get(string $type): ?array
+        {
+        }
+        public static function save(string $type, array $design): array
+        {
+        }
+        public static function reset(string $type): void
+        {
+        }
+        public static function defaults(): array
+        {
+        }
+        /** A receipt starts lean: no unit price, tax column or product images on a narrow roll. */
+        public static function defaults_for(string $type): array
+        {
+        }
+        public static function clean(string $type, array $design): array
+        {
+        }
+        protected static function clean_nodes(array $nodes, int $depth = 0): array
+        {
+        }
+        /**
+         * Inline text only: no images, no web fonts, no bold.
+         */
+        public static function clean_rich_text(string $html): string
+        {
+        }
+        /**
+         * Only raster images from this site's media library: mPDF cannot print SVG, and
+         * it must not be made to fetch arbitrary addresses.
+         */
+        public static function clean_image_url(string $url): string
+        {
+        }
+        /**
+         * The theme (or a template_path filter) supplies the files, so designs do not apply.
+         */
+        public static function is_overridden(string $type): bool
+        {
+        }
+        /**
+         * The stylesheet a design is drawn with. Always the bundled one: a theme's own
+         * style.css belongs to the theme's template, and designs are off when it exists.
+         */
+        public static function base_css(string $type): string
+        {
+        }
+        /**
+         * The saved design this type prints with, or null to use the template files.
+         */
+        public static function active(string $type): ?array
+        {
+        }
+        /**
+         * Page size for the PDF generator: a thermal roll for a receipt, the store's paper otherwise.
+         */
+        public static function page_args(string $type): array
+        {
+        }
+        protected static function valid_image(int $id): bool
+        {
+        }
+        /**
+         * The letterhead or watermark image behind every page (the design's "Page background").
+         */
+        public static function background_css(array $design): string
+        {
+        }
+        /** The same letterhead for a web page (the POS print window): an address, never a path on the server. */
+        public static function background_web_css(array $design): string
+        {
+        }
+        /**
+         * The design's own logo wins over the invoice or store logo.
+         */
+        public static function apply_logo(array $data, array $design): array
+        {
+        }
+        /**
+         * HTML and CSS of a designed document.
+         *
+         * @return array{html:string, css:string}
+         */
+        public static function build(array $design, array $data): array
+        {
+        }
+    }
+    class DocumentData
+    {
+        /**
+         * Build the data for a real document. Assigns the packing slip, delivery note
+         * or quotation number on first use, exactly like the bundled templates.
+         */
+        public static function from_order(\StoreEngine\Classes\Order $order, string $type): array
+        {
+        }
+        /**
+         * Made-up order for previews and the editor canvas. Never reads or writes a document number.
+         */
+        public static function sample(string $type, int $item_count = 3): array
+        {
+        }
+        public static function is_slip(string $type): bool
+        {
+        }
+        public static function title(string $type): string
+        {
+        }
+        /**
+         * Store settings and empty defaults shared by real and sample documents.
+         */
+        protected static function store_data(string $type): array
+        {
+        }
+        protected static function invoice_legal_lines(bool $reverse_charge): array
+        {
+        }
+    }
+    class Presets
+    {
+        const DEFAULT_PRESET = 'classic';
+        const DEFAULT_ACCENT = '#1f2937';
+        public static function all(): array
+        {
+        }
+        public static function tree(string $type): array
+        {
+        }
+        /**
+         * CSS added after the document's own base.css and style.css.
+         */
+        public static function css(string $preset, string $accent): string
+        {
+        }
+    }
+    class Qr
+    {
+        /** Per version 1-10: [ blocks in group 1, data bytes per block, blocks in group 2, data bytes per block, EC bytes per block ]. */
+        const BLOCKS = [1 => [1, 16, 0, 0, 10], 2 => [1, 28, 0, 0, 16], 3 => [1, 44, 0, 0, 26], 4 => [2, 32, 0, 0, 18], 5 => [2, 43, 0, 0, 24], 6 => [4, 27, 0, 0, 16], 7 => [4, 31, 0, 0, 18], 8 => [2, 38, 2, 39, 22], 9 => [3, 36, 2, 37, 22], 10 => [4, 43, 1, 44, 26]];
+        const ALIGN = [1 => [], 2 => [6, 18], 3 => [6, 22], 4 => [6, 26], 5 => [6, 30], 6 => [6, 34], 7 => [6, 22, 38], 8 => [6, 24, 42], 9 => [6, 26, 46], 10 => [6, 28, 50]];
+        const MAX_BYTES = 213;
+        protected static array $exp = [];
+        protected static array $log = [];
+        /**
+         * The module matrix: rows of booleans (true = dark), without the quiet zone.
+         *
+         * @return array<int, array<int, bool>>|null Null when the text is too long.
+         */
+        public static function matrix(string $text): ?array
+        {
+        }
+        /**
+         * A PNG as a data: URI, `$scale` pixels per module with a four-module quiet zone.
+         */
+        public static function png_uri(string $text, int $scale = 6): string
+        {
+        }
+        // ------------------------------------------------------------------ data
+        protected static function codewords(array $bytes, int $version): array
+        {
+        }
+        protected static function tables(): void
+        {
+        }
+        protected static function mul(int $a, int $b): int
+        {
+        }
+        /** The generator polynomial of degree $degree (leading coefficient dropped). */
+        protected static function generator(int $degree): array
+        {
+        }
+        protected static function remainder(array $data, array $gen, int $ec): array
+        {
+        }
+        // ------------------------------------------------------------------ matrix
+        protected static function build(int $version, array $codewords, int $mask): array
+        {
+        }
+        protected static function digits(int $value): int
+        {
+        }
+        protected static function masked(int $mask, int $i, int $j): bool
+        {
+        }
+        /** The standard four penalty rules; the lowest total picks the mask. */
+        protected static function penalty(array $m): int
+        {
+        }
+    }
+    class Renderer
+    {
+        protected array $data;
+        protected array $hidden;
+        protected string $footer_text;
+        /** Block types present anywhere in the design. */
+        protected array $present = [];
+        /** Attributes of the document block being drawn (its own texts and sizes). */
+        protected array $attrs = [];
+        /** One CSS rule per block that changes its text size or colour. */
+        protected array $block_css = [];
+        public function __construct(array $data, array $options = [])
+        {
+        }
+        public function render(array $tree): string
+        {
+        }
+        /**
+         * One block on its own, for the editor canvas.
+         */
+        public function render_block(string $type): string
+        {
+        }
+        protected function collect_types(array $nodes): void
+        {
+        }
+        /**
+         * A document must carry its number, lines, totals and legal wording even when
+         * the design leaves those blocks out.
+         */
+        protected function with_required_blocks(array $nodes): array
+        {
+        }
+        protected function render_nodes(array $nodes): string
+        {
+        }
+        protected function render_node(array $node): string
+        {
+        }
+        protected function document_block(string $type): string
+        {
+        }
+        /**
+         * The block's own look: alignment, text size and colour, background, spacing and border.
+         * Text size and colour reach into the block's tables through a CSS rule, since the bundled
+         * stylesheet sets them on the inner elements.
+         */
+        protected function styled(string $html, array $node): string
+        {
+        }
+        /** CSS for the blocks that set a text size or colour; added after the document stylesheets. */
+        public function css(): string
+        {
+        }
+        /**
+         * Every document block of a tree drawn with its own settings, for the editor canvas.
+         *
+         * @return array{blocks: array<string,string>, css: string}
+         */
+        public function preview_nodes(array $tree): array
+        {
+        }
+        /** A text the block's settings may replace; empty keeps the default. */
+        protected function txt(string $key, string $default): string
+        {
+        }
+        protected function columns(array $node): string
+        {
+        }
+        protected function contains(array $nodes, string $type): bool
+        {
+        }
+        protected function rich_text(string $tag, array $attributes): string
+        {
+        }
+        /**
+         * The editor's [top, right, bottom, left] pixel spacing.
+         */
+        protected function padding($value): string
+        {
+        }
+        protected function merge_tags(string $html): string
+        {
+        }
+        protected function image(array $attributes): string
+        {
+        }
+        /**
+         * Escaped text whose very long words may wrap. mPDF otherwise shrinks the whole
+         * table until the longest word fits, leaving every row unreadably small.
+         */
+        protected function breakable(string $text, int $length = 36): string
+        {
+        }
+        protected function show(string $field): bool
+        {
+        }
+        protected function brand(): string
+        {
+        }
+        protected function doc_info(): string
+        {
+        }
+        protected function header(): string
+        {
+        }
+        /** A narrow roll has no room for two columns: the store on top, then the receipt number and date. */
+        protected function receipt_header(): string
+        {
+        }
+        protected function label(string $text): string
+        {
+        }
+        protected function muted(string $text): string
+        {
+        }
+        protected function addresses(): string
+        {
+        }
+        protected function order_info(): string
+        {
+        }
+        protected function items(): string
+        {
+        }
+        protected function tax_summary(): string
+        {
+        }
+        protected function totals(): string
+        {
+        }
+        protected function legal(): string
+        {
+        }
+        protected function note_box(string $heading, string $text): string
+        {
+        }
+        protected function note(): string
+        {
+        }
+        protected function signatures(): string
+        {
+        }
+        protected function footer(): string
+        {
+        }
+        /**
+         * A QR code: the order link, the order number or any text.
+         */
+        protected function qr(): string
+        {
+        }
+        /** Merge tags for plain text (QR content), unescaped. */
+        protected function merge_tags_plain(string $text): string
+        {
+        }
+        /**
+         * What was paid and how: the payment lines a till or gateway recorded, with change given back.
+         */
+        protected function payments(): string
+        {
+        }
+    }
+    class Template
+    {
+        const MAX_HTML = 200000;
+        const MAX_CSS = 100000;
+        // ------------------------------------------------------------------ rendering
+        public static function fill(string $template, array $context): string
+        {
+        }
+        protected static function parse(string $src): array
+        {
+        }
+        protected static function lookup(array $scopes, string $path)
+        {
+        }
+        protected static function run(array $nodes, array $scopes): string
+        {
+        }
+        // ------------------------------------------------------------------ data
+        /**
+         * The names a template can use, built from a document's data. Text is escaped here; prices and addresses are
+         * the store's own markup (entities, <br>) and pass through wp_kses.
+         */
+        public static function context(array $data): array
+        {
+        }
+        /** An address block without its first line when that line is only the customer's name. */
+        protected static function without_name(string $address, string $name): string
+        {
+        }
+        /** For the editor: every tag a template can use, with what it prints. */
+        public static function reference(): array
+        {
+        }
+        // ------------------------------------------------------------------ starter
+        /** A complete layout written in the template language, as a starting point for any document type. */
+        public static function starter(string $type = 'invoice'): array
+        {
+        }
+        protected static function receipt_starter(): array
+        {
+        }
+        // ------------------------------------------------------------------ cleaning
+        /**
+         * What a stored template may contain: layout tags and text, no scripts, forms, frames, events or remote files.
+         */
+        public static function clean_html(string $html): string
+        {
+        }
+        protected static function clean_style_attributes(string $html): string
+        {
+        }
+        /** Stylesheet text with nothing that fetches, runs or hides code. */
+        public static function clean_css(string $css): string
+        {
+        }
+        /** Rendered with sample or real data: the document's HTML and the CSS it prints with. */
+        public static function build(array $design, array $data): array
+        {
+        }
+    }
+}
 namespace StoreEngine\Addons\Invoice {
     class DocumentNumber
     {
@@ -10212,6 +10867,8 @@ namespace StoreEngine\Addons\Invoice {
     }
     class HelperAddon
     {
+        /** Order meta: when the quotation was last emailed (Unix timestamp). */
+        const QUOTATION_SENT_META = '_storeengine_quotation_sent_at';
         public static function get_fonts_dir(): string
         {
         }
@@ -10249,7 +10906,16 @@ namespace StoreEngine\Addons\Invoice {
         public static function get_invoice_date(\StoreEngine\Classes\Order $order): ?string
         {
         }
-        public static function generate_pdf(\StoreEngine\Classes\Order $order): ?string
+        public static function generate_pdf(\StoreEngine\Classes\Order $order, string $document_type = 'invoice'): ?string
+        {
+        }
+        /**
+         * HTML and CSS of one order's document. Theme files win, then the design saved
+         * in the editor, then the bundled template.
+         *
+         * @return array{html:string, css:string}
+         */
+        public static function render_document(\StoreEngine\Classes\Order $order, string $document_type): array
         {
         }
         /**
@@ -10419,8 +11085,11 @@ namespace StoreEngine\Addons\Invoice\PDF {
         public ?\StoreEngine\Mpdf\Mpdf $mpdf = null;
         protected string $template;
         protected string $styles;
-        protected string $page_size;
+        /** @var string|array Paper name, or [ width, height ] in mm. */
+        protected $page_size;
         protected string $page_orientation;
+        /** A thermal roll is cut to its content: the page is measured, then drawn again at that height. */
+        protected bool $fit_height = false;
         public function __construct(string $template, string $styles, array $args = [])
         {
         }
@@ -10450,6 +11119,9 @@ namespace StoreEngine\Addons\Invoice\PDF {
         public function prepare_pdf(): \StoreEngine\Mpdf\Mpdf
         {
         }
+        protected function write(): void
+        {
+        }
         public function preview($title, bool $download = false)
         {
         }
@@ -10467,6 +11139,15 @@ namespace StoreEngine\Addons\Invoice\PDF {
     }
 }
 namespace StoreEngine\Addons\Invoice {
+    class QuotationDefaults
+    {
+        /**
+         * Default text of the quotation email. The store owner edits it under Settings → Email.
+         */
+        public static function customer(): array
+        {
+        }
+    }
     class Settings
     {
         public static function get_settings_saved_data()
@@ -15061,6 +15742,546 @@ namespace StoreEngine\Addons\Paypal {
         }
     }
 }
+namespace StoreEngine\Addons\ProductOptions\Api {
+    class GroupsController extends \StoreEngine\API\AbstractRestApiController
+    {
+        protected $rest_base = 'product-options';
+        public static function init(): void
+        {
+        }
+        public function register_routes()
+        {
+        }
+        public function permissions_check()
+        {
+        }
+        /** The product editor lists a product's groups for anyone who can edit products. */
+        public function product_permissions_check()
+        {
+        }
+        public function get_items($request)
+        {
+        }
+        public function get_item($request)
+        {
+        }
+        public function create_item($request)
+        {
+        }
+        public function update_item($request)
+        {
+        }
+        public function delete_item($request)
+        {
+        }
+        /**
+         * Groups that would show on a product, for the product editor's Options section.
+         *
+         * @param \WP_REST_Request $request
+         */
+        public function for_product($request)
+        {
+        }
+        /**
+         * @param \WP_REST_Request $request
+         */
+        public function lookup($request)
+        {
+        }
+        /**
+         * @param \WP_REST_Request $request
+         */
+        private function save($request, int $id)
+        {
+        }
+        private function not_found(): \WP_Error
+        {
+        }
+    }
+}
+namespace StoreEngine\Addons\ProductOptions\Classes {
+    class Display
+    {
+        public static function init(): void
+        {
+        }
+        /**
+         * @param array  $formatted Meta id => [ key, value, display_key, display_value ].
+         * @param object $item      Order item.
+         */
+        public static function order_item_meta($formatted, $item)
+        {
+        }
+        public static function label(array $row): string
+        {
+        }
+        /**
+         * Safe HTML for one answer: file as a link, colour with its dot, line breaks
+         * kept, price muted. Uses inline styles so emails and PDFs match.
+         *
+         * @param array  $row          Selections::describe() row.
+         * @param string $price_suffix Plain " (+$3.00)" or ''.
+         */
+        public static function value_html(array $row, string $price_suffix = ''): string
+        {
+        }
+        /**
+         * Shopper text is shown as typed: no markup, and no shortcodes or email
+         * placeholders coming alive in a later pass over the page or mail.
+         */
+        private static function text(string $value): string
+        {
+        }
+    }
+    class OptionGroup
+    {
+        const POST_TYPE = 'storeengine_optgroup';
+        const META_FIELDS = '_storeengine_po_fields';
+        const META_RULES = '_storeengine_po_rules';
+        const META_STYLE = '_storeengine_po_style';
+        const CACHE_KEY = 'storeengine_po_groups';
+        const FIELD_TYPES = ['radio', 'swatch', 'select', 'checkbox_group', 'text', 'textarea', 'email', 'tel', 'url', 'number', 'range', 'date', 'time', 'datetime', 'color', 'file', 'checkbox', 'switch', 'heading', 'content', 'separator', 'section', 'spacer', 'link', 'shortcode', 'popup'];
+        const CHOICE_TYPES = ['radio', 'swatch', 'select', 'checkbox_group'];
+        // What runs without add-ons; see supported_types().
+        const BASE_TYPES = ['text', 'textarea', 'number', 'select', 'radio', 'checkbox_group', 'checkbox', 'switch', 'heading', 'content', 'separator'];
+        // Display-only blocks: no value, no price.
+        const STATIC_TYPES = ['heading', 'content', 'separator', 'section', 'spacer', 'link', 'shortcode', 'popup'];
+        // Toggles: ticked = charged.
+        const TOGGLE_TYPES = ['checkbox', 'switch'];
+        // price_type: flat (× qty) | per_order (once) | percent (% of unit price) | per_char (× characters).
+        const PRICE_TYPES = ['flat', 'per_order', 'percent', 'per_char', 'none'];
+        const WIDTHS = ['100', '66', '50', '33'];
+        const HELP_POS = ['title', 'tooltip', 'field'];
+        const PRICE_POS = ['title', 'option'];
+        const TRANSFORMS = ['none', 'capitalize', 'uppercase', 'lowercase'];
+        const APPLY_TO = ['all', 'categories', 'tags', 'products'];
+        /**
+         * Per-product opt-outs (set from the product editor).
+         */
+        const PRODUCT_META_DISABLED = '_storeengine_po_disabled_groups';
+        const PRODUCT_META_DISABLE_ALL = '_storeengine_po_disable_all';
+        /**
+         * Field types this site can render and accept. The constants above are the
+         * full storage vocabulary, so saved fields survive an add-on being off.
+         *
+         * @return string[]
+         */
+        public static function supported_types(): array
+        {
+        }
+        /**
+         * @return string[]
+         */
+        public static function supported_price_types(): array
+        {
+        }
+        /**
+         * @return string[]
+         */
+        public static function supported_apply_to(): array
+        {
+        }
+        /**
+         * Whether the storefront can offer this field. A priced field whose pricing
+         * mode is unavailable is left out, never sold at the wrong price or for free.
+         */
+        public static function is_field_available(array $field): bool
+        {
+        }
+        public static function init(): void
+        {
+        }
+        public static function register_post_type(): void
+        {
+        }
+        /**
+         * Per-product opt-outs, writable from the product editor (REST).
+         */
+        public static function register_product_meta(): void
+        {
+        }
+        public static function flush_cache(): void
+        {
+        }
+        /**
+         * All active groups, normalised, sorted by priority.
+         *
+         * @return array[]
+         */
+        public static function all_active(): array
+        {
+        }
+        /**
+         * @param string[] $statuses
+         *
+         * @return \WP_Post[]
+         */
+        public static function query(array $statuses = ['publish', 'draft']): array
+        {
+        }
+        public static function get(int $id): ?array
+        {
+        }
+        public static function to_array(\WP_Post $post): array
+        {
+        }
+        /**
+         * Create or update a group from an API payload.
+         *
+         * @return int|\WP_Error Group id.
+         */
+        public static function save(array $data, int $id = 0)
+        {
+        }
+        /**
+         * Field shape:
+         * { id, type, label, description, required, placeholder, maxlength,
+         *   price, price_type: flat|per_order, choices: [{ value, label, color, price }] }
+         *
+         * `price` on choice fields lives on each choice; on other fields it is
+         * charged when the field is filled / ticked.
+         */
+        public static function sanitize_fields(array $fields): array
+        {
+        }
+        /**
+         * Group look. Empty values fall back to the store's brand colors / Settings.
+         * { accent, label_color, border_color, radius (px), gap (px), label_size (px) }
+         */
+        public static function sanitize_style(array $style): array
+        {
+        }
+        /**
+         * A regex is stored without delimiters; reject ones PHP can't compile.
+         */
+        public static function clean_pattern(string $pattern): string
+        {
+        }
+        /**
+         * Logic shape: { enabled, action: show|hide, match: all|any,
+         *   rules: [ { field, op: is|is_not|contains|empty|not_empty|gt|lt, value } ] }
+         */
+        public static function sanitize_logic(array $logic): array
+        {
+        }
+        /**
+         * Rule shape:
+         * { apply_to: all|categories|tags|products, categories[], tags[], products[],
+         *   exclude_categories[], exclude_products[] }
+         */
+        public static function sanitize_rules(array $rules): array
+        {
+        }
+    }
+    class Resolver
+    {
+        /**
+         * @var array<int, array[]> Request-level memo.
+         */
+        private static array $memo = [];
+        /**
+         * @return array[] Groups (OptionGroup::to_array shape) for the product.
+         */
+        public static function groups_for_product(int $product_id): array
+        {
+        }
+        /**
+         * @return int 0 = no match; 1 = all; 2 = category/tag; 3 = product.
+         */
+        public static function match(array $rules, int $product_id, array $cat_ids, array $tag_ids): int
+        {
+        }
+        /**
+         * Active groups whose rules match the product, ignoring the product's own
+         * opt-outs. The product editor lists these so each can be switched off.
+         *
+         * @return array[]
+         */
+        public static function candidates(int $product_id): array
+        {
+        }
+        public static function has_required_fields(int $product_id): bool
+        {
+        }
+        public static function reset(): void
+        {
+        }
+        /**
+         * Product categories plus every ancestor, so a rule on "Kitchen" covers
+         * a product filed under "Kitchen → Mugs".
+         *
+         * @return int[]
+         */
+        private static function category_ids_with_ancestors(int $product_id): array
+        {
+        }
+        /**
+         * @return int[]
+         */
+        private static function term_ids(int $product_id, string $taxonomy): array
+        {
+        }
+    }
+    class Selections
+    {
+        const ITEM_KEY = '_se_po';
+        const INPUT_KEY = 'se_po';
+        /**
+         * Validate the submitted values for a product.
+         *
+         * @param int   $product_id
+         * @param array $submitted  [ group_id => [ field_id => value ] ].
+         *
+         * @return array Selections to store in item_data.
+         * @throws \StoreEngine\Classes\Exceptions\StoreEngineException On a missing required field or an invalid value.
+         */
+        public static function from_submission(int $product_id, array $submitted): array
+        {
+        }
+        /**
+         * Which fields of a group are shown for the submitted answers (conditional
+         * logic). A hidden field counts as empty for the fields after it.
+         *
+         * @return array<string,bool> field id => visible.
+         */
+        public static function visible_fields(array $group, array $values): array
+        {
+        }
+        /**
+         * Field types that group the fields after them (add-on "Section").
+         *
+         * @return string[]
+         */
+        public static function container_types(): array
+        {
+        }
+        private static function rule_matches(array $rule, array $answers): bool
+        {
+        }
+        /**
+         * Rebuild label / display / price for stored selections from current config.
+         *
+         * @param float $base Unit price the "percent" mode is taken from.
+         *
+         * @return array[] [ label, display, price, price_type ]
+         */
+        public static function describe(int $product_id, array $selections, float $base = 0.0): array
+        {
+        }
+        /**
+         * Per-unit surcharge (added to the line price, multiplied by qty).
+         */
+        public static function unit_total(array $described): float
+        {
+        }
+        /**
+         * @param mixed $raw
+         */
+        private static function clean_value(array $field, $raw): string
+        {
+        }
+        /**
+         * Rules on a non-empty, cleaned value.
+         *
+         * @throws \StoreEngine\Classes\Exceptions\StoreEngineException
+         */
+        private static function validate(array $field, string $value): void
+        {
+        }
+        public static function error(array $field, string $default, string $code): \StoreEngine\Classes\Exceptions\StoreEngineException
+        {
+        }
+        private static function find_choice(array $field, string $value): ?array
+        {
+        }
+    }
+    class Settings
+    {
+        const OPTION = 'storeengine_po_settings';
+        /**
+         * @return array<string,mixed>
+         */
+        public static function defaults(): array
+        {
+        }
+        /**
+         * @return array<string,mixed>
+         */
+        public static function all(): array
+        {
+        }
+        /**
+         * @param mixed $default
+         *
+         * @return mixed
+         */
+        public static function get(string $key, $default = null)
+        {
+        }
+        public static function save(array $data): array
+        {
+        }
+        public static function sanitize(array $in): array
+        {
+        }
+    }
+}
+namespace StoreEngine\Addons\ProductOptions\Hooks {
+    class Cart
+    {
+        /**
+         * Transient item_data key the REST filter uses to hand the raw input to
+         * the cart filter (REST item_data is built before add_item_data runs).
+         */
+        const REST_INPUT_KEY = '__se_po_input';
+        /**
+         * Hidden input the product page renders next to the fields. Its presence
+         * means "the shopper saw the options form", so required fields are enforced.
+         * Programmatic adds (re-order, funnels, POS) don't send it and are left alone.
+         */
+        const PRESENT_KEY = 'se_po_present';
+        /**
+         * Id prefix of the cart fees this addon adds.
+         */
+        const FEE_PREFIX = 'se-po-';
+        public static function init(): void
+        {
+        }
+        /**
+         * @param array  $item_data
+         * @param object $price
+         * @param int    $product_id
+         *
+         * @return array
+         */
+        public function capture(array $item_data, $price, int $product_id): array
+        {
+        }
+        /**
+         * A non-REST add-to-cart post must carry a REST or cart nonce; the storefront
+         * itself adds through REST, so this only serves programmatic form posts.
+         */
+        private static function has_valid_nonce(): bool
+        {
+        }
+        public function rest_args(array $args): array
+        {
+        }
+        /**
+         * @param array            $item_data
+         * @param \WP_REST_Request $request
+         */
+        public function rest_item_data(array $item_data, $request): array
+        {
+        }
+        /**
+         * @param float|string $price
+         * @param \StoreEngine\Classes\CartItem     $cart_item
+         */
+        public function add_unit_surcharge($price, $cart_item)
+        {
+        }
+        /**
+         * Remove every fee this addon added to the cart.
+         *
+         * @param object $cart
+         */
+        public static function purge_fees($cart): void
+        {
+        }
+        /**
+         * Show answers under the line in cart / checkout summary.
+         *
+         * @param array    $rows
+         * @param \StoreEngine\Classes\CartItem $cart_item
+         */
+        public function display(array $rows, $cart_item): array
+        {
+        }
+        /**
+         * Settings decide per page: checkout uses show_in_checkout; the cart, and
+         * anywhere else (e.g. a mini cart), uses show_in_cart.
+         */
+        private static function show_answers(): bool
+        {
+        }
+        public static function price_suffix(array $described): string
+        {
+        }
+    }
+    class Frontend
+    {
+        public static function init(): void
+        {
+        }
+        /**
+         * @param object $product
+         */
+        public static function render($product): void
+        {
+        }
+        /**
+         * Fields in order. A container field (see Selections::container_types())
+         * opens a wrapper that holds every field after it, up to the next one.
+         */
+        private static function render_fields(array $group): void
+        {
+        }
+        private static function counter_label(): string
+        {
+        }
+        private static function render_field(int $group_id, array $field): void
+        {
+        }
+        /**
+         * Help text as a hover / focus tooltip next to the label.
+         */
+        private static function tip(array $field): void
+        {
+        }
+        private static function description(array $field): void
+        {
+        }
+        private static function price_badge(float $price, string $price_type): void
+        {
+        }
+        private static function signed_price(float $price): string
+        {
+        }
+        public static function enqueue(): void
+        {
+        }
+    }
+    class Order
+    {
+        public static function init(): void
+        {
+        }
+        /**
+         * @param object $item   OrderItemProduct.
+         * @param object $values CartItem.
+         */
+        public static function persist($item, $values): void
+        {
+        }
+    }
+}
+namespace StoreEngine\Addons\ProductOptions {
+    final class ProductOptions extends \StoreEngine\Classes\AbstractAddon
+    {
+        use \StoreEngine\Traits\Singleton;
+        protected string $addon_name = 'product-options';
+        public function define_constants()
+        {
+        }
+        public function init_addon()
+        {
+        }
+        public function register_menu_item(array $menu): array
+        {
+        }
+    }
+}
 namespace StoreEngine\Addons\Razorpay {
     class Assets
     {
@@ -15798,7 +17019,7 @@ namespace StoreEngine\Addons\Seeder\Providers {
         {
         }
         /* -------------------------------------------------------------- */
-        /* Step page content (funnel shortcodes wrapped in core blocks)    */
+        /* Step page content (funnel blocks and core blocks)               */
         /* -------------------------------------------------------------- */
         private function landing_content(): string
         {
@@ -15807,24 +17028,6 @@ namespace StoreEngine\Addons\Seeder\Providers {
         {
         }
         private function upsell_content(): string
-        {
-        }
-        /**
-         * Emit the recommended aBlocks funnel block when it's registered (so seeded
-         * demos showcase the block editing experience), falling back to the core
-         * `storeengine/shortcode` block otherwise. Both render identically on the
-         * front end — the block just wraps the shortcode — so behaviour is the same.
-         *
-         * @param string $block_slug   aBlocks block slug (without the `ablocks/` prefix).
-         * @param string $shortcode_id Bridge descriptor id (owner/tag) for the fallback.
-         */
-        private function block_or_shortcode(string $block_slug, string $shortcode_id): string
-        {
-        }
-        /**
-         * Short unique id for an aBlocks block instance (used for its CSS scope).
-         */
-        private function block_id(): string
         {
         }
         private function thankyou_content(): string
@@ -17650,6 +18853,12 @@ namespace StoreEngine\Addons\Stripe {
          * @return array|\WP_Error
          */
         public function create_intent(\StoreEngine\Classes\Order $order, \StoreEngine\Classes\Cart $cart)
+        {
+        }
+        /**
+         * Stripe decline code (falls back to the error code) behind a failed charge.
+         */
+        protected static function get_stripe_failure_code(\Throwable $e): string
         {
         }
     }
@@ -20048,6 +21257,26 @@ namespace StoreEngine\Classes {
         {
         }
         /**
+         * Tables whose rows belong to a single order and mean nothing without it. Keyed by table (no prefix).
+         *
+         * Deliberately NOT here, because they are records of something that happened and are kept after the
+         * order is gone: stock movements, stock serials, order item batches, the customer ledger, email log,
+         * and POS payments.
+         *
+         * @return array<string,string> table => order column.
+         */
+        public static function get_owned_tables(): array
+        {
+        }
+        /**
+         * Remove the line items (with their meta) and every row the order owns in other tables.
+         *
+         * @throws \StoreEngine\Classes\Exceptions\StoreEngineException
+         */
+        protected function delete_owned_rows(): void
+        {
+        }
+        /**
          * This method overwrites the base class's clone method to make it a no-op. In the base data object, we are unsetting the meta_id to clone.
          * It seems like this was done to avoid conflicting the metadata when duplicating products. However, doing that does not seems necessary for orders.
          * In-fact, when we do that for orders, we lose the capability to clone orders with custom meta data by caching plugins. This is because, when we clone an order object for caching, it will clone the metadata without the ID. Unfortunately, when this cached object with nulled meta ID is retrieved, the base data object will consider it as a new meta and will insert it as a new meta-data causing duplicates.
@@ -21313,7 +22542,9 @@ namespace StoreEngine\Classes {
         {
         }
         /**
-         * @throws \StoreEngine\Classes\Exceptions\StoreEngineInvalidOrderStatusException
+         * Display name of the order's status. A status this install does not know
+         * (left by a deactivated addon or an import) is shown as written, so one
+         * such order cannot break a whole list.
          */
         public function get_status_title(): string
         {
@@ -23990,6 +25221,21 @@ namespace StoreEngine\Addons\Stripe {
          * @deprecated
          */
         public function is_stripe_configured()
+        {
+        }
+        /**
+         * Find the Stripe charge to refund for an order.
+         *
+         * The transaction ID is normally the charge ID. Native Stripe Billing orders
+         * can hold a PaymentIntent ID, an invoice ID, or nothing at all, so those are
+         * looked up in Stripe.
+         *
+         * @param \StoreEngine\Classes\Order $order Order being refunded.
+         *
+         * @return string Charge ID, or an empty string when none can be found.
+         * @throws \StoreEngine\Classes\Exceptions\StoreEngineException
+         */
+        public function get_refundable_charge_id(\StoreEngine\Classes\Order $order): string
         {
         }
         /**
@@ -26940,6 +28186,89 @@ namespace StoreEngine\Addons\Subscription\Classes {
     }
 }
 namespace StoreEngine\Addons\Subscription\Events {
+    /**
+     * Subscriptions for orders an admin writes in the order editor.
+     *
+     * Checkout creates subscriptions from the cart; these orders have no cart, so
+     * they are built from the order's subscription lines. They start on hold and
+     * are activated by UpdateSubscriptionStatus once the order is paid. No payment
+     * method is saved, so renewals are manual.
+     */
+    class AdminOrderSubscription
+    {
+        /**
+         * Fee item meta holding the line item a setup fee was added for.
+         */
+        const META_SETUP_FEE_ITEM = '_setup_fee_for_item';
+        /**
+         * True while the editor is saving an order: the order is half updated, so
+         * subscriptions are synced after the save instead.
+         *
+         * @var bool
+         */
+        private static bool $saving = false;
+        public static function init(): void
+        {
+        }
+        /**
+         * Charge what checkout would charge first: nothing for a trial, plus the setup fee.
+         *
+         * @param \StoreEngine\Classes\Order  $order   Order.
+         * @param mixed  $item_id New item id.
+         * @param string $type    Item type.
+         */
+        public function prepare_item($order, $item_id, $type): void
+        {
+        }
+        public function keep_trial_free($order, $item): void
+        {
+        }
+        private function zero_trial_item($order, $item, \StoreEngine\Classes\Price $price): bool
+        {
+        }
+        public function remove_setup_fee($order, $removed_item, $item_id): void
+        {
+        }
+        /**
+         * A subscription needs an account to belong to.
+         *
+         * @param \WP_Error|null $error Earlier error.
+         * @param \StoreEngine\Classes\Order         $order Order being saved.
+         *
+         * @return \WP_Error|null
+         */
+        public function require_customer($error, $order)
+        {
+        }
+        public function start_saving(): void
+        {
+        }
+        public function after_save($order): void
+        {
+        }
+        public function on_payment($order): void
+        {
+        }
+        private function is_placed($order): bool
+        {
+        }
+        private function get_subscription_items($order): array
+        {
+        }
+        /**
+         * Create the order's subscriptions, or rebuild them after an edit while
+         * nothing has been paid yet.
+         *
+         * @param mixed $order    Order.
+         * @param bool  $finished Whether the order is fully saved.
+         */
+        public function sync($order, bool $finished = false): void
+        {
+        }
+        private function create(\StoreEngine\Classes\Order $order, \StoreEngine\Classes\Price $price, array $items): \StoreEngine\Addons\Subscription\Classes\Subscription
+        {
+        }
+    }
     class CreateSubscription
     {
         /**
@@ -29009,6 +30338,28 @@ namespace StoreEngine\Admin {
         public static function get_menu_tree(): array
         {
         }
+        /**
+         * Sidebar sections, in display order, each listing its top-level menu keys.
+         * A divider is drawn between sections. Keys not listed (other add-ons) join
+         * the operations section.
+         *
+         * @return array<string,string[]>
+         */
+        protected static function menu_sections(): array
+        {
+        }
+        /**
+         * Order the menu by section and mark the last item of every section but the
+         * final one with `separator_after`. Runs on the finished tree, so hidden or
+         * disabled items never leave an empty or doubled divider.
+         *
+         * @param array $menu Grouped menu, already sorted by priority.
+         *
+         * @return array
+         */
+        protected static function apply_sections(array $menu): array
+        {
+        }
         public static function get_menu_lists()
         {
         }
@@ -29018,6 +30369,15 @@ namespace StoreEngine\Admin {
          * @return void
          */
         public function admin_menu()
+        {
+        }
+        /**
+         * Give the last row of each section the divider class. WordPress prints the
+         * fifth element of a submenu row as that row's CSS class.
+         *
+         * @param array<string,bool> $pages Page slugs that end a section.
+         */
+        protected function add_menu_separators(array $pages): void
         {
         }
         /**
@@ -29661,6 +31021,27 @@ namespace StoreEngine\Admin {
         public static function init()
         {
         }
+        /**
+         * Record the administrator's choice. Allowing starts usage sharing; declining
+         * sends nothing, and tells the store only when sharing was on before.
+         *
+         * @param bool $allow Whether usage data may be shared.
+         *
+         * @return bool False when the SDK is not available.
+         */
+        public static function set_usage_sharing(bool $allow): bool
+        {
+        }
+        /**
+         * Sharing can be switched off at any time from the Plugins screen.
+         *
+         * @param string[] $links Plugin action links.
+         *
+         * @return string[]
+         */
+        public static function add_opt_out_link($links)
+        {
+        }
         public static function load_sdk()
         {
         }
@@ -30081,6 +31462,12 @@ namespace StoreEngine\Ajax {
         protected function create_product_price($payload)
         {
         }
+        /**
+         * Position after the product's last price, so a new price joins the end of the list.
+         */
+        protected function next_price_order(int $product_id): int
+        {
+        }
         protected function update_product_price($payload)
         {
         }
@@ -30242,6 +31629,9 @@ namespace StoreEngine\Ajax {
          */
         protected string $namespace = STOREENGINE_PLUGIN_SLUG . '/setup';
         public function __construct()
+        {
+        }
+        public static function save_usage_sharing(array $payload)
         {
         }
         public static function install_satellite(array $payload)
@@ -30540,6 +31930,22 @@ namespace StoreEngine\API {
         {
         }
         public function register_routes()
+        {
+        }
+        /**
+         * Changing retention or deleting history is for the owner only, whatever
+         * the read capability is filtered to.
+         */
+        public function manage_permissions_check($request)
+        {
+        }
+        public function get_settings($request)
+        {
+        }
+        public function save_settings($request)
+        {
+        }
+        public function clear_items($request)
         {
         }
         public function get_items_permissions_check($request)
@@ -30995,7 +32401,7 @@ namespace StoreEngine\API {
     class CouponFilters
     {
         /**
-         * Query var carrying code (title) conditions to the posts_where filter.
+         * Query var carrying coupon code conditions to the posts_where filter.
          */
         const TITLE_VAR = 'storeengine_coupon_code_conditions';
         public static function init()
@@ -31029,7 +32435,37 @@ namespace StoreEngine\API {
         {
         }
         /**
-         * Code conditions (WP_Query has no LIKE on the title alone).
+         * Coupons set up for any of the products: by product, or by one of the
+         * product's categories. Coupons for all products are left out.
+         *
+         * @param int[] $product_ids Product ids.
+         *
+         * @return int[]
+         */
+        protected static function ids_for_products(array $product_ids): array
+        {
+        }
+        /**
+         * Coupons set up for any of the categories: by category, or by a product in one.
+         *
+         * @param int[] $category_ids Product category ids.
+         *
+         * @return int[]
+         */
+        protected static function ids_for_categories(array $category_ids): array
+        {
+        }
+        private static function coupons_where(callable $matches): array
+        {
+        }
+        private static function coupon_product_ids(int $coupon_id): array
+        {
+        }
+        private static function coupon_category_ids(int $coupon_id): array
+        {
+        }
+        /**
+         * Coupon code conditions, AND-ed with the rest of the query.
          *
          * @param string   $where SQL WHERE.
          * @param \WP_Query $query Query.
@@ -31228,6 +32664,17 @@ namespace StoreEngine\API {
         {
         }
         /**
+         * Customers with an order containing any of the chosen products / prices.
+         *
+         * @param string $field product|price.
+         * @param mixed  $value Selected ids (array or comma string).
+         *
+         * @return int[]
+         */
+        protected function buyer_ids(string $field, $value): array
+        {
+        }
+        /**
          * Customers whose order count / paid total matches. Customers without
          * orders count as 0, so they match when 0 satisfies the condition.
          *
@@ -31284,7 +32731,23 @@ namespace StoreEngine\API {
         {
         }
         /**
-         * Delete a single customer.
+         * Log the administrator's browser in as this customer.
+         *
+         * @param \WP_REST_Request $request Request.
+         */
+        public function switch_to($request)
+        {
+        }
+        /**
+         * What removing or deleting this customer would do, for the confirm dialog.
+         *
+         * @param \WP_REST_Request $request Request.
+         */
+        public function delete_preview($request)
+        {
+        }
+        /**
+         * Remove a customer from the list, or with `force` delete the account.
          *
          * @param \WP_REST_Request $request Full details about the request.
          *
@@ -31310,6 +32773,21 @@ namespace StoreEngine\API {
          * @throws \StoreEngine\Classes\Exceptions\StoreEngineInvalidOrderStatusException
          */
         protected function rest_prepare_item_for_response(\StoreEngine\Classes\Customer $customer, \WP_REST_Request $request): array
+        {
+        }
+        /**
+         * Add the list's search / filter parameters to WP_User_Query args. Shared by
+         * the list and the leads export so both match the same customers.
+         */
+        protected function apply_list_filters(array $args, $request): array
+        {
+        }
+        /**
+         * Stream the customers matching the list filters as CSV. Ends the request.
+         *
+         * @param \WP_REST_Request $request Request.
+         */
+        public function export_leads($request)
         {
         }
         public function get_items($request)
@@ -31474,6 +32952,9 @@ namespace StoreEngine\API {
         public function purge_now($request)
         {
         }
+        public function clear_items($request)
+        {
+        }
         public function get_resendable_types($request)
         {
         }
@@ -31481,6 +32962,13 @@ namespace StoreEngine\API {
         {
         }
         public function delete_item($request)
+        {
+        }
+        /**
+         * An order email with nobody to send to, then or now. Resending would only
+         * fail again until the order gets an email address.
+         */
+        private function is_missing_recipient(\StoreEngine\Classes\EmailLog $row): bool
         {
         }
         /**
@@ -31858,6 +33346,98 @@ namespace StoreEngine\API {
         {
         }
     }
+    class OrderLeadsExport
+    {
+        const BATCH = 200;
+        /**
+         * Merge every order matching $where into one lead per buyer.
+         *
+         * When the request filters by product / price, the "Products" and "Total
+         * paid" columns only count the chosen line items.
+         *
+         * @param array           $where   OrderCollection where clause.
+         * @param \WP_REST_Request $request Request.
+         *
+         * @return array[] Leads, most recent buyer first.
+         */
+        public static function collect(array $where, \WP_REST_Request $request): array
+        {
+        }
+        /**
+         * One lead per customer matching the WP_User_Query args, including those
+         * who never ordered.
+         *
+         * When filtering by product / price, the order columns only count the
+         * orders containing it.
+         *
+         * @param array           $args    WP_User_Query args.
+         * @param \WP_REST_Request $request Request.
+         *
+         * @return array[]
+         */
+        public static function collect_customers(array $args, \WP_REST_Request $request): array
+        {
+        }
+        /**
+         * Add the order history of a batch of customers to their leads.
+         */
+        protected static function add_customer_orders(array &$leads, array $user_ids, array $selected): void
+        {
+        }
+        /**
+         * A large store can have many batches to walk.
+         */
+        protected static function raise_limits(): void
+        {
+        }
+        /**
+         * Send the leads to the browser as a CSV file. Ends the request.
+         */
+        public static function download(array $leads, string $name): void
+        {
+        }
+        /**
+         * Product / price ids picked in the advanced filters.
+         *
+         * @return array{product:int[],price:int[]}
+         */
+        protected static function selected_line_items(\WP_REST_Request $request): array
+        {
+        }
+        /**
+         * The line items that are one of the chosen products / prices.
+         */
+        protected static function matching_items(array $items, array $selected): array
+        {
+        }
+        /**
+         * Fold one order into its buyer's lead.
+         */
+        protected static function add_order(array &$leads, $order, array $selected, string $key = ''): void
+        {
+        }
+        /**
+         * What was paid for one line item, tax included, less any refund of it.
+         */
+        protected static function item_paid($order, $item): float
+        {
+        }
+        /**
+         * Write the leads as CSV.
+         *
+         * @param array[]  $leads  Result of collect().
+         * @param resource $handle Open stream.
+         */
+        public static function write_csv(array $leads, $handle): void
+        {
+        }
+        /**
+         * Plain-text cell, safe to open in a spreadsheet.
+         */
+        protected static function cell($value): string
+        {
+        }
+    }
     class OrderListFilters
     {
         /**
@@ -31962,6 +33542,23 @@ namespace StoreEngine\API {
         {
         }
         /**
+         * The WHERE clause for the list's status / search / filter parameters.
+         * Shared by the list and the leads export so both match the same orders.
+         *
+         * @param \WP_REST_Request $request Request.
+         */
+        protected function get_collection_where($request): array
+        {
+        }
+        /**
+         * Stream the buyers of every order matching the list filters as CSV. Ends the request.
+         *
+         * @param \WP_REST_Request $request Request.
+         */
+        public function export_leads($request)
+        {
+        }
+        /**
          * @param \WP_REST_Request $request Full details about the request.
          *
          * @return \WP_REST_Response|\WP_Error Response object on success, or WP_Error object on failure.
@@ -32045,6 +33642,9 @@ namespace StoreEngine\API {
         {
         }
         public function get_states(\WP_REST_Request $request): \WP_REST_Response
+        {
+        }
+        public function get_related_orders(\WP_REST_Request $request)
         {
         }
         public function permissions_check()
@@ -32279,7 +33879,37 @@ namespace StoreEngine\API {
          * Query var carrying title conditions to the posts_where filter.
          */
         const TITLE_VAR = 'storeengine_title_conditions';
+        /**
+         * Query var carrying the keyword to the posts_search filter.
+         */
+        const VARIANT_SEARCH_VAR = 'storeengine_variant_search';
         public static function init()
+        {
+        }
+        /**
+         * With `search_variants`, the list `search` also matches variant attribute
+         * names, SKUs, barcodes and price names (used by the order product picker).
+         *
+         * @param array           $args    WP_Query args.
+         * @param \WP_REST_Request $request Request.
+         *
+         * @return array
+         */
+        public function enable_variant_search($args, $request)
+        {
+        }
+        /**
+         * Widen the core search clause with variant and price matches.
+         *
+         * Every word of the keyword ("Shirt Gray/M") has to match the product title
+         * or one and the same variant.
+         *
+         * @param string   $search Search SQL, starting with " AND ".
+         * @param \WP_Query $query  Query.
+         *
+         * @return string
+         */
+        public function variant_search($search, $query)
         {
         }
         /**
@@ -32944,6 +34574,15 @@ namespace StoreEngine\API {
         {
         }
         /**
+         * A signed-in customer who doesn't know their current password gets the same
+         * reset email, sent only to the address on their own account. Proving access
+         * to that inbox stands in for the current password, so a borrowed session
+         * alone can't change it.
+         */
+        public function email_own_reset_link()
+        {
+        }
+        /**
          * Step 2 of password reset: validate the {key, login} from the email link
          * and apply the new password. `reset_password()` fires the standard WP
          * `password_reset` action so any integrations stay informed.
@@ -33302,6 +34941,13 @@ namespace StoreEngine {
         {
         }
         public function enqueue_admin_menu_css($hook)
+        {
+        }
+        /**
+         * Styles for the customer dashboard, kept out of frontend.css so other pages
+         * don't download them. The order tables on the thank-you page use them too.
+         */
+        public static function enqueue_dashboard_style(): void
         {
         }
         public function frontend_scripts()
@@ -34245,6 +35891,20 @@ namespace StoreEngine\Blocks {
         {
         }
         /**
+         * Escape a request value that is printed back into an HTML attribute.
+         *
+         * esc_attr() leaves square brackets alone, and WordPress runs do_shortcode()
+         * over post content after blocks are rendered, attribute values included. A
+         * URL such as ?se_search=[tag] would then run that shortcode. The brackets
+         * are written as entities, which the shortcode parser skips and the browser
+         * still reads as brackets.
+         *
+         * @param string $value Value taken from the request.
+         */
+        public static function esc_request_attr($value): string
+        {
+        }
+        /**
          * Hidden inputs that keep the page's other query parameters (other filters,
          * sorting, page_id on sites without pretty permalinks) when a form submits.
          *
@@ -34302,7 +35962,7 @@ namespace StoreEngine\Blocks {
          * account markup. The editor adds StoreEngine's frontend stylesheet to the
          * canvas only while one of them is on the page.
          */
-        const STORE_BLOCKS = ['storeengine/cart-totals', 'storeengine/coupon-form', 'storeengine/checkout-button', 'storeengine/mini-cart', 'storeengine/checkout-form', 'storeengine/checkout-contact', 'storeengine/checkout-billing', 'storeengine/checkout-shipping', 'storeengine/payment-methods', 'storeengine/order-summary', 'storeengine/order-confirmation', 'storeengine/order-details', 'storeengine/login-form', 'storeengine/dashboard', 'storeengine/product-cart-notice', 'storeengine/product-reviews', 'storeengine/recently-viewed', 'storeengine/shop-filters', 'storeengine/shop-sidebar'];
+        const STORE_BLOCKS = ['storeengine/cart-totals', 'storeengine/coupon-form', 'storeengine/checkout-button', 'storeengine/mini-cart', 'storeengine/checkout-form', 'storeengine/checkout-contact', 'storeengine/checkout-billing', 'storeengine/checkout-shipping', 'storeengine/payment-methods', 'storeengine/order-summary', 'storeengine/order-confirmation', 'storeengine/order-details', 'storeengine/login-form', 'storeengine/dashboard', 'storeengine/product-cart-notice', 'storeengine/product-reviews', 'storeengine/product-faq', 'storeengine/product-related', 'storeengine/recently-viewed', 'storeengine/shop-filters', 'storeengine/shop-sidebar', 'storeengine/funnel-checkout', 'storeengine/funnel-offer', 'storeengine/funnel-accept-button', 'storeengine/funnel-decline-button', 'storeengine/funnel-next-button'];
         public static function init()
         {
         }
@@ -34779,6 +36439,7 @@ namespace StoreEngine\Classes {
         protected array $data = ['post_author' => 0, 'post_parent' => 0, 'post_date' => '', 'post_date_gmt' => '', 'post_content' => '', 'post_title' => '', 'post_excerpt' => '', 'post_type' => 'storeengine_product', 'post_status' => 'publish', 'comment_status' => '', 'ping_status' => '', 'post_name' => '', 'post_modified' => '', 'post_modified_gmt' => '', 'comment_count' => 0];
         protected array $meta_data = [
             'product_hide' => false,
+            'product_unlisted' => false,
             'product_type' => 'simple',
             'product_shipping_type' => 'digital',
             'product_digital_auto_complete' => true,
@@ -34967,6 +36628,12 @@ namespace StoreEngine\Classes {
         {
         }
         /**
+         * A hidden product that is still reachable (and buyable) by its direct link.
+         */
+        public function is_unlisted(): bool
+        {
+        }
+        /**
          * @return \StoreEngine\Classes\Data\AttributeData[][]
          */
         public function get_attributes(): array
@@ -35035,6 +36702,23 @@ namespace StoreEngine\Classes {
          * @return bool
          */
         public function is_virtual(): bool
+        {
+        }
+        /**
+         * Whether stock rules are skipped for this product.
+         *
+         * A digital product has nothing to ship, so it can't run out. Stock meta
+         * can still be left on it, for example when a physical product was switched
+         * to digital (the admin hides the stock fields for digital products, so it
+         * can't be cleared from the editor). That leftover must not make the
+         * product "out of stock" or block checkout.
+         *
+         * A bundle is excluded: its availability comes from its components, which
+         * apply this same rule on their own.
+         *
+         * @return bool
+         */
+        public function ignores_stock(): bool
         {
         }
         /**
@@ -35107,6 +36791,9 @@ namespace StoreEngine\Classes {
         {
         }
         public function set_hide($value)
+        {
+        }
+        public function set_unlisted($value)
         {
         }
         public function set_attributes_order(array $value)
@@ -35249,6 +36936,34 @@ namespace StoreEngine\Classes {
         protected string $table;
         protected string $primary_key = 'id';
         public function __construct()
+        {
+        }
+    }
+    class AccountGuard
+    {
+        /** Any one of these makes a user part of the team rather than a customer. */
+        const TEAM_CAPS = ['manage_options', 'edit_users', 'create_users', 'delete_users', 'promote_users', 'activate_plugins', 'edit_posts', 'manage_storeengine_shop_manager', 'storeengine_run_pos'];
+        /** Roles a store user without WordPress's own permission may hand out. */
+        const CUSTOMER_ROLES = ['storeengine_customer', 'subscriber'];
+        public static function is_team(int $user_id): bool
+        {
+        }
+        /**
+         * Whether the current user may change this account's details (email,
+         * password, name) from a store screen. Changing an email or password is a
+         * way to take the account over.
+         */
+        public static function can_edit(int $user_id): bool
+        {
+        }
+        /**
+         * Drop any role the current user is not allowed to give someone.
+         *
+         * @param string[] $roles Requested role slugs.
+         *
+         * @return string[]
+         */
+        public static function assignable_roles(array $roles): array
         {
         }
     }
@@ -35571,8 +37286,13 @@ namespace StoreEngine\Classes {
         const SCHEMA_VERSION = '1';
         const SCHEMA_OPTION = 'storeengine_audit_log_schema';
         const CLEANUP_HOOK = 'storeengine/audit_log/cleanup';
+        const SETTINGS_OPTION = 'storeengine_audit_log_settings';
+        const DEFAULT_RETENTION = 180;
+        const MIN_RETENTION = 30;
+        /** Rows about the log itself (cleared, retention changed). Never deleted. */
+        const SELF_TYPE = 'audit';
         /** Setting keys whose values are never written to the log, only that they changed. */
-        const SECRET_PATTERN = '/(secret|password|passwd|token|api_?key|private|webhook_key|signature)/i';
+        const SECRET_PATTERN = '/(secret|password|passwd|token|api_?key|private|webhook_key|signature|passphrase|salt|merchant_key)/i';
         /**
          * Price values captured before save, keyed by spl_object_id(), so the
          * after-save hook can log old → new without re-reading the row.
@@ -35676,6 +37396,58 @@ namespace StoreEngine\Classes {
         public static function log_settings($old_value, $new_value): void
         {
         }
+        /**
+         * Settings kept outside the store settings option: gateways, add-ons, email.
+         *
+         * @param string $option
+         * @param mixed  $old_value
+         * @param mixed  $new_value
+         */
+        public static function log_option_update($option, $old_value, $new_value): void
+        {
+        }
+        /**
+         * A gateway's first save creates its option, so no update hook fires.
+         *
+         * @param string $option
+         * @param mixed  $value
+         */
+        public static function log_option_added($option, $value): void
+        {
+        }
+        /**
+         * Field prefix for a watched option, null when the option is not watched.
+         */
+        private static function option_prefix(string $option): ?string
+        {
+        }
+        /**
+         * Nested settings as dot-path => value; lists stay whole.
+         */
+        private static function flatten(array $values, string $prefix): array
+        {
+        }
+        /**
+         * Mask secrets, including ones nested inside a setting.
+         *
+         * @param mixed $value
+         *
+         * @return mixed
+         */
+        private static function redact(string $key, $value)
+        {
+        }
+        /**
+         * A stock quantity typed or imported directly, outside stock adjustments.
+         *
+         * @param int        $product_id
+         * @param int        $variation_id 0 for a simple product.
+         * @param float|null $old
+         * @param float|null $new
+         */
+        public static function record_stock_edit(int $product_id, int $variation_id, $old, $new): void
+        {
+        }
         /* ---------------------------------------------------------------------
          * Retention
          * ------------------------------------------------------------------- */
@@ -35683,10 +37455,36 @@ namespace StoreEngine\Classes {
         {
         }
         /**
+         * The owner's saved choice. 0 = keep forever.
+         */
+        public static function saved_retention_days(): int
+        {
+        }
+        /**
+         * What cleanup really uses, after add-on filters.
+         */
+        public static function retention_days(): int
+        {
+        }
+        public static function save_retention_days(int $days): int
+        {
+        }
+        /**
          * Delete rows past the retention window, in batches so a large backlog
          * never locks the table for long. 0 days = keep forever.
          */
         public static function cleanup(): void
+        {
+        }
+        /**
+         * Manual clear by the store owner. The clear is itself recorded, and those
+         * records survive later clears.
+         *
+         * @param array $filters { object_type?: string, search?: string, older_than_days?: int }
+         *
+         * @return int Rows deleted.
+         */
+        public static function clear(array $filters = []): int
         {
         }
         /* ---------------------------------------------------------------------
@@ -36158,6 +37956,7 @@ namespace StoreEngine\Classes {
         protected bool $is_dirty = false;
         protected static ?\StoreEngine\Classes\Cart $instance = null;
         private bool $is_session = false;
+        private bool $is_clone = false;
         private ?\StoreEngine\Classes\Customer $customer = null;
         /**
          * Create and return instance.
@@ -37226,6 +39025,13 @@ namespace StoreEngine\Classes {
         private function find_cookie_by_name(string $cookie_name, array $cookies)
         {
         }
+        /**
+         * Whether this is a working copy of a cart, made to calculate one part of it
+         * (a renewal, an installment). A copy keeps the coupons it was given.
+         */
+        public function is_clone(): bool
+        {
+        }
         public function __clone()
         {
         }
@@ -38034,6 +39840,66 @@ namespace StoreEngine\Classes {
         {
         }
     }
+    class CouponUsage
+    {
+        /**
+         * One row per hold: "order_id|user_id|expires".
+         */
+        const HOLD_META = '_storeengine_coupon_hold';
+        /**
+         * Hold one use of each limited coupon for an order. All or nothing.
+         * Calling it again for the same order renews the hold.
+         *
+         * @param Coupon[] $coupons  Coupons on the order.
+         * @param int      $order_id Order the uses are for.
+         * @param int      $user_id  Customer, 0 for a guest.
+         *
+         * @return true|\WP_Error Error when a coupon has no use left.
+         */
+        public static function hold(array $coupons, int $order_id, int $user_id)
+        {
+        }
+        /**
+         * Count the use for a placed order, replacing its hold.
+         *
+         * @param Coupon[] $coupons  Coupons on the order.
+         * @param int      $order_id Order.
+         * @param int      $user_id  Customer, 0 for a guest.
+         */
+        public static function confirm(array $coupons, int $order_id, int $user_id): void
+        {
+        }
+        /**
+         * Give held uses back, e.g. after a declined payment.
+         *
+         * @param Coupon[] $coupons  Coupons on the order.
+         * @param int      $order_id Order.
+         */
+        public static function release(array $coupons, int $order_id): void
+        {
+        }
+        /**
+         * Unexpired holds belonging to OTHER orders. Expired ones are removed.
+         *
+         * @return array<int,array{order_id:int,user_id:int}>
+         */
+        private static function active_holds(int $coupon_id, int $order_id): array
+        {
+        }
+        private static function delete_hold(int $coupon_id, int $order_id): void
+        {
+        }
+        /**
+         * Run a callback while holding this site's coupon lock.
+         *
+         * @param callable $callback Work to do.
+         *
+         * @return mixed|\WP_Error The callback's result, or an error if the lock is busy.
+         */
+        private static function locked(callable $callback)
+        {
+        }
+    }
     class Coupon
     {
         public int $id = 0;
@@ -38224,6 +40090,13 @@ namespace StoreEngine\Classes {
         public function validate_coupon($check_total_usage = true, $check_min_requirement = true)
         {
         }
+        /**
+         * Whether this is a percentage coupon the current visitor can use without
+         * any condition on what is in their cart.
+         */
+        public function is_open_to_visitor(): bool
+        {
+        }
         public function calculate($amount)
         {
         }
@@ -38352,6 +40225,73 @@ namespace StoreEngine\Classes {
         {
         }
         public function get_free_shipping(): bool
+        {
+        }
+    }
+    class CustomerRemoval
+    {
+        /** User meta set when an admin removes someone from the customer list. */
+        const REMOVED_META = '_storeengine_customer_removed';
+        protected int $id;
+        public function __construct(int $id)
+        {
+        }
+        /**
+         * Users hidden from the customer list. Someone who orders again shows up again.
+         *
+         * @return int[]
+         */
+        public static function removed_ids(): array
+        {
+        }
+        /** Orders and subscriptions, in any status except unfinished checkouts and quotations. */
+        public function order_count(): int
+        {
+        }
+        /**
+         * Store records that belong to this user, per table.
+         *
+         * @return array<string, int>
+         */
+        public function data_counts(): array
+        {
+        }
+        /** Whether the user owns records that must go to someone else before deleting. Logs don't count. */
+        public function needs_move(): bool
+        {
+        }
+        /**
+         * Accounts that run the site or the store are never removable from here.
+         *
+         * @return true|\WP_Error
+         */
+        public function check_account()
+        {
+        }
+        /**
+         * Hide a customer with no orders. The WordPress account and its login stay.
+         *
+         * @return true|\WP_Error
+         */
+        public function remove()
+        {
+        }
+        /**
+         * Whether the current user may delete this account for good.
+         *
+         * @return true|\WP_Error
+         */
+        public function check_delete()
+        {
+        }
+        /**
+         * Delete the account, first handing its data to another user.
+         *
+         * @param int $move_to User who receives the orders and other records. Required when there are any.
+         *
+         * @return true|\WP_Error
+         */
+        public function delete(int $move_to = 0)
         {
         }
     }
@@ -39697,13 +41637,27 @@ namespace StoreEngine\Classes {
     {
         const DEFAULT_RETENTION_SENT = 90;
         const DEFAULT_RETENTION_FAILED = 365;
-        public static function execute_cleanup()
+        /**
+         * @return int Rows deleted.
+         */
+        public static function execute_cleanup(): int
+        {
+        }
+        /**
+         * Delete rows matching the list filters, ignoring the retention periods.
+         * With no filters this empties the log.
+         *
+         * @param array $filters { status?: string, email_type?: string, search?: string, older_than_days?: int }
+         *
+         * @return int Rows deleted.
+         */
+        public static function clear(array $filters = []): int
         {
         }
         public static function get_settings(): array
         {
         }
-        protected static function purge(string $status, int $days)
+        protected static function purge(string $status, int $days): int
         {
         }
     }
@@ -39726,6 +41680,13 @@ namespace StoreEngine\Classes {
         protected array $data = ['sent_at_gmt' => null, 'email_type' => null, 'recipient' => null, 'subject' => null, 'status' => 'queued', 'customer_id' => null, 'order_id' => null, 'related_entity_type' => null, 'related_entity_id' => null, 'error_message' => null, 'payload' => null];
         protected array $data_format = ['sent_at_gmt' => '%s', 'email_type' => '%s', 'recipient' => '%s', 'subject' => '%s', 'status' => '%s', 'customer_id' => '%d', 'order_id' => '%d', 'related_entity_type' => '%s', 'related_entity_id' => '%d', 'error_message' => '%s', 'payload' => '%s'];
         protected array $valid_stati = ['queued', 'sent', 'failed'];
+        /**
+         * A send still 'queued' after this long never reported back.
+         */
+        const STUCK_AFTER = 10 * MINUTE_IN_SECONDS;
+        public function is_stuck(): bool
+        {
+        }
         public function get_sent_at_gmt(string $context = 'view')
         {
         }
@@ -40937,6 +42898,8 @@ namespace StoreEngine\Classes {
      */
     class OrderShipment
     {
+        /** Order statuses with nothing to send: not placed, not paid for, or called off. */
+        const UNSHIPPABLE_ORDER_STATUSES = ['draft', 'pending_payment', 'payment_failed', 'failed', 'cancelled', 'canceled', 'refunded', 'trash'];
         /**
          * @param int    $order_item_id Lookup PRIMARY KEY of the line being shipped.
          * @param string $new_status    One of Constants::get_shipping_statuses().
@@ -41116,6 +43079,13 @@ namespace StoreEngine\Classes\OrderStatus {
          */
         const DRAFT = 'draft';
         /**
+         * A quote kept for a customer to accept later (e.g. saved from the POS cart). Not a sale: nothing is paid,
+         * stock is untouched, and it is never counted as an order until it is turned into one.
+         *
+         * @var string
+         */
+        const QUOTATION = 'quotation';
+        /**
          * The order has been received, but no payment has been made.
          *
          * @var string
@@ -41176,6 +43146,36 @@ namespace StoreEngine\Classes\OrderStatus {
          * @return array
          */
         public static function get_order_statuses(): array
+        {
+        }
+        /**
+         * Statuses that are not a real order from the customer's point of view: unplaced checkouts, quotations and trash.
+         * Everything that counts, lists or reports orders leaves these out.
+         *
+         * @return string[]
+         */
+        public static function get_non_order_statuses(): array
+        {
+        }
+        /**
+         * Why a manual status change is not allowed by the quotation rules, or an empty string when it is.
+         *
+         * Only a draft can become a quotation. Leaving it works the same as leaving a draft: any status is allowed.
+         *
+         * @param string $from Current status.
+         * @param string $to   Requested status.
+         *
+         * @return string
+         */
+        public static function get_quotation_change_error(string $from, string $to): string
+        {
+        }
+        /**
+         * Same list, quoted for a `NOT IN ( ... )` clause.
+         *
+         * @return string
+         */
+        public static function get_non_order_statuses_sql(): string
         {
         }
         /**
@@ -41297,6 +43297,25 @@ namespace StoreEngine\Classes\OrderStatus {
     class Processing implements \StoreEngine\Interfaces\OrderStatus
     {
         const STATUS = 'processing';
+        public function proceed_to_next_status(\StoreEngine\Classes\OrderContext $context, string $trigger = '')
+        {
+        }
+        public function get_status(): string
+        {
+        }
+        public function get_status_title(): string
+        {
+        }
+        public function get_possible_next_statuses(): array
+        {
+        }
+        public function get_possible_triggers(): array
+        {
+        }
+    }
+    class Quotation implements \StoreEngine\Interfaces\OrderStatus
+    {
+        const STATUS = 'quotation';
         public function proceed_to_next_status(\StoreEngine\Classes\OrderContext $context, string $trigger = '')
         {
         }
@@ -42116,6 +44135,13 @@ namespace StoreEngine\Classes\Order {
          * @return string
          */
         public function get_price_name(string $context = 'view'): string
+        {
+        }
+        /**
+         * Whether the price name tells the reader anything: not when the bought
+         * price is the only one the product has.
+         */
+        public function should_show_price_name(): bool
         {
         }
         /**
@@ -43795,6 +45821,94 @@ namespace StoreEngine\Classes {
         {
         }
     }
+    class ProductLayouts
+    {
+        /**
+         * Whether the last rendered sales page details had anything to show.
+         *
+         * @var bool|null Null when the layout has no details group.
+         */
+        private static $has_details = null;
+        public static function init()
+        {
+        }
+        /**
+         * Hide a sales page's second buy box when the product has no details, as it
+         * would sit right under the first one.
+         *
+         * @param string $content Rendered group block.
+         * @param array  $block   Parsed block.
+         */
+        public static function closing_buy_box($content, $block)
+        {
+        }
+        /**
+         * Load the sticky rule only on pages that have a sticky buy box.
+         *
+         * @param string $content Rendered column block.
+         */
+        public static function sticky_column_style($content)
+        {
+        }
+        public static function register_routes()
+        {
+        }
+        /**
+         * Choosing a product's template is for store staff, not vendors.
+         */
+        public static function can_choose(\WP_REST_Request $request): bool
+        {
+        }
+        /**
+         * Templates are theme files to WordPress, so creating one needs its cap.
+         */
+        public static function can_create(\WP_REST_Request $request): bool
+        {
+        }
+        /**
+         * Starting layouts, with the sections each one begins with.
+         *
+         * @return array<string,array>
+         */
+        public static function presets(): array
+        {
+        }
+        public static function get_items(\WP_REST_Request $request)
+        {
+        }
+        public static function create_item(\WP_REST_Request $request)
+        {
+        }
+        private static function edit_url(string $slug): string
+        {
+        }
+        /**
+         * Block markup of a layout.
+         *
+         * @param string $preset  Preset key.
+         * @param array  $options gallery, sticky, header, sections.
+         */
+        public static function markup(string $preset, array $options): string
+        {
+        }
+        /**
+         * A group block marked with a class.
+         *
+         * @param string   $class_name CSS class.
+         * @param string[] $blocks     Inner block markup.
+         */
+        private static function group(string $class_name, array $blocks): string
+        {
+        }
+        /**
+         * A columns block.
+         *
+         * @param array[] $columns Each: width, blocks, sticky.
+         */
+        private static function columns(array $columns): string
+        {
+        }
+    }
 }
 namespace StoreEngine\Classes\Product {
     class BundledProduct extends \StoreEngine\classes\AbstractProduct
@@ -43868,12 +45982,22 @@ namespace StoreEngine\Classes\Product {
          * on-hand it reports is the number of bundles that can be assembled from
          * what the components currently have in stock. A component that doesn't
          * manage stock, or that lists no per-bundle quantity, is treated as
-         * unlimited for this calculation — so it never caps availability.
+         * unlimited for this calculation — so it never caps availability. When no
+         * component caps it (every component is unlimited, e.g. a fully digital
+         * bundle), the bundle is unlimited too and the on-hand reads null.
          */
         public function manages_stock(): bool
         {
         }
         public function get_stock_quantity(string $context = 'view'): ?float
+        {
+        }
+        /**
+         * A bundle with an unlimited on-hand (null) can always be assembled, so it
+         * is in stock. The base implementation reads a null managed quantity as
+         * "backorders only" and would wrongly mark such a bundle out of stock.
+         */
+        public function is_in_stock(): bool
         {
         }
     }
@@ -44156,6 +46280,32 @@ namespace StoreEngine\Classes {
         {
         }
         protected function prepare_operational_data_for_db(string $context = 'create'): array
+        {
+        }
+    }
+    /**
+     * Other orders by the person behind an order, for the admin order screen.
+     *
+     * "Same person" means the same account, billing email or billing phone. A
+     * shared IP address is weaker (homes, offices and mobile networks share one),
+     * so those orders are listed but never counted as the customer's history.
+     * The warnings are hints for a human to check, not a verdict.
+     */
+    class RelatedOrders
+    {
+        const MAX_MATCHES = 200;
+        const LIST_LIMIT = 3;
+        public static function for_order(int $order_id): ?array
+        {
+        }
+        /** Last ten digits, so "+880 17…" and "017…" are the same number. */
+        private static function phone_key(string $phone): string
+        {
+        }
+        private static function is_shopper_ip(object $row): bool
+        {
+        }
+        private static function money(float $amount, string $currency): string
         {
         }
     }
@@ -46386,6 +48536,58 @@ namespace StoreEngine\Classes {
         {
         }
     }
+    class UserSwitching
+    {
+        /** Holds the admin's login cookie while they are switched. */
+        const COOKIE = 'storeengine_switched_from';
+        /** Session data key naming who started the session. */
+        const SESSION_KEY = 'storeengine_switched_from';
+        const ACTION = 'storeengine_switch_back';
+        public static function init()
+        {
+        }
+        /**
+         * Whether the current user may log in as this user.
+         *
+         * @return true|\WP_Error
+         */
+        public static function check(int $user_id)
+        {
+        }
+        /**
+         * Log the current browser in as a customer.
+         *
+         * @return true|\WP_Error
+         */
+        public static function switch_to(int $user_id)
+        {
+        }
+        /**
+         * The admin to return to, if this browser really is switched.
+         *
+         * @return array{id: int, token: string}|null
+         */
+        public static function origin(): ?array
+        {
+        }
+        public static function handle_switch_back()
+        {
+        }
+        /** A bar on every page so a switched session is never mistaken for your own. */
+        public static function banner()
+        {
+        }
+        /** Where to land after switching. */
+        public static function landing_url(): string
+        {
+        }
+        public static function forget()
+        {
+        }
+        protected static function set_cookie(string $value, int $expires)
+        {
+        }
+    }
     class Variation
     {
         protected int $id;
@@ -46601,6 +48803,14 @@ namespace StoreEngine\Classes {
         {
         }
         public function is_in_stock(): bool
+        {
+        }
+        /**
+         * Whether stock rules are skipped, decided by the parent product.
+         *
+         * @see AbstractProduct::ignores_stock()
+         */
+        protected function parent_ignores_stock(): bool
         {
         }
         public function is_sold_individually(): bool
@@ -46908,6 +49118,26 @@ namespace StoreEngine\Cli {
         public function delete_orders($args, $assoc_args)
         {
         }
+        /**
+         * Remove rows left behind by orders that were deleted for good: their line items, item meta, addresses,
+         * operational data, product lookup and attribution. Stock movements, the customer ledger and other
+         * records of what happened are kept.
+         *
+         * ## OPTIONS
+         *
+         * [--dry-run]
+         * : Only count the rows, delete nothing.
+         *
+         * ## EXAMPLES
+         *
+         *     wp storeengine order cleanup-orphans --dry-run
+         *     wp storeengine order cleanup-orphans
+         *
+         * @subcommand cleanup-orphans
+         */
+        public function cleanup_orphans($args, $assoc_args)
+        {
+        }
     }
     /**
      * Build and inspect the StoreEngine report aggregate tables.
@@ -47004,6 +49234,115 @@ namespace StoreEngine\Cli {
          * @param array $assoc_args Flags.
          */
         public function verify($args, $assoc_args)
+        {
+        }
+    }
+}
+namespace StoreEngine {
+    /**
+     * Front-end delivery of the addon files in assets/addons/ (free and Pro).
+     *
+     * - The minified copy of a hand-written file is served unless SCRIPT_DEBUG is
+     *   on. The combined files are always built from the minified copies.
+     * - These files are versioned by modification time, so browsers fetch a new
+     *   copy after an edit even where the enqueue passes a fixed version number.
+     * - With "Combine addon assets" on, StoreEngine's front-end styles plus those
+     *   of all active addons are built into one stylesheet, and the addon scripts
+     *   into one script, in the uploads folder. Code keeps enqueueing its own
+     *   handles; those handles just stop having a file of their own and depend on
+     *   the combined one. In the combined script each file is wrapped in a function
+     *   that only runs where its handle is enqueued, after that handle's localized
+     *   data, so no addon code runs on a new page.
+     */
+    class CombineAssets
+    {
+        const HANDLE = 'storeengine-combine';
+        const CACHE_DIR = 'storeengine-assets';
+        /**
+         * Built bundles for this request, keyed by 'css' / 'js'.
+         *
+         * @var array<string, array{url: string, files: array<string, string>}|null>
+         */
+        private static array $bundles = [];
+        public static function init(): void
+        {
+        }
+        /**
+         * @param string|false $src Asset URL.
+         *
+         * @return string|false
+         */
+        public static function use_minified($src)
+        {
+        }
+        /**
+         * @param string|false $src Asset URL.
+         *
+         * @return string|false
+         */
+        public static function use_file_version($src)
+        {
+        }
+        private static function wants_minified(): bool
+        {
+        }
+        /**
+         * What goes into the combined files, as plugin => file => priority. Files
+         * are written one after another, lowest priority first, so a later style
+         * wins over an earlier one. Files under addons/<name>/ are included only
+         * while that addon is active.
+         *
+         * Only front-end files that go through wp_enqueue belong here. Left out on
+         * purpose: admin and editor scripts, the standalone POS and supplier portal
+         * pages, the OTP login styles (they hide the password form) and the
+         * vendor/payout styles (they restyle shared table classes).
+         *
+         * @return array<string, array<string, int>>
+         */
+        private static function manifest(): array
+        {
+        }
+        private static function assets_dir(string $plugin): ?string
+        {
+        }
+        private static function assets_url(string $plugin): ?string
+        {
+        }
+        /**
+         * The files to combine, as URL path => file on disk, in priority order.
+         *
+         * @param string $type 'css' or 'js'.
+         *
+         * @return array<string, string>
+         */
+        private static function active_files(string $type): array
+        {
+        }
+        /**
+         * Build (once) and return the bundle of one type, or null when there is
+         * nothing to combine or it cannot be written. Then each file loads as usual.
+         *
+         * @return array{url: string, files: array<string, string>}|null
+         */
+        private static function bundle(string $type): ?array
+        {
+        }
+        /**
+         * @param array<string, string> $sources URL path => file to read.
+         */
+        private static function write_bundle(string $type, string $dir, string $name, array $sources): bool
+        {
+        }
+        /**
+         * Point every registered addon handle at the combined bundle.
+         */
+        public static function combine(): void
+        {
+        }
+        private static function combine_styles(): void
+        {
+        }
+        private static function combine_scripts(): void
         {
         }
     }
@@ -49275,7 +51614,27 @@ namespace StoreEngine\Frontend {
         public static function init()
         {
         }
+        /**
+         * Transient holding the auto-apply coupons shown on shop and product pages.
+         */
+        const DISPLAY_CACHE = 'storeengine_auto_coupons_display';
+        /**
+         * Auto-apply codes read during THIS request. Not a cache between requests.
+         *
+         * @var string[]|null
+         */
+        private static ?array $auto_apply_codes = null;
         public static function flush_auto_apply_cache(): void
+        {
+        }
+        /**
+         * Auto-apply coupons for DISPLAY only (prices on shop and product pages),
+         * cached so those pages don't query every coupon each time. Never use this
+         * to price a cart or an order: those read the database.
+         *
+         * @return \StoreEngine\Classes\Coupon[]
+         */
+        public static function get_display_coupons(): array
         {
         }
         /**
@@ -49315,11 +51674,18 @@ namespace StoreEngine\Frontend {
         {
         }
         /**
-         * Codes of all published coupons flagged for auto-apply.
+         * Codes of all published coupons flagged for auto-apply, read from the
+         * database once per request however often the cart recalculates.
          *
          * @return string[]
          */
         protected static function get_auto_apply_codes(): array
+        {
+        }
+        /**
+         * @return int[]
+         */
+        protected static function query_auto_apply_ids(): array
         {
         }
         /**
@@ -57278,6 +59644,19 @@ namespace StoreEngine\Utils {
         {
         }
         /**
+         * Hidden from shop listings, but reachable and buyable by its direct link.
+         */
+        public static function is_product_unlisted(int $product_id): bool
+        {
+        }
+        /**
+         * Whether the current visitor may open / buy a hidden product directly:
+         * unlisted products are open to everyone, other hidden ones only to those who can view them.
+         */
+        public static function can_access_hidden_product(int $product_id, int $user_id = 0): bool
+        {
+        }
+        /**
          * Who may see a hidden product: a logged-in user who is the product's creator,
          * an administrator, or someone who can edit other people's products
          * (shop manager and any custom role granted that capability).
@@ -57286,6 +59665,34 @@ namespace StoreEngine\Utils {
          * @param int $user_id    User ID, defaults to the current user.
          */
         public static function can_view_hidden_product(int $product_id, int $user_id = 0): bool
+        {
+        }
+        /**
+         * Whether a person's name is safe to print in an email greeting.
+         *
+         * Mail clients auto-link URLs, domains and addresses even when they are HTML-escaped,
+         * so a sign-up form could otherwise be used to send links from the store's domain.
+         * Names that look like links, domains, emails or markup are rejected.
+         *
+         * @param string $name Name as entered by the person.
+         */
+        public static function is_safe_person_name(string $name): bool
+        {
+        }
+        /**
+         * Name to use after "Hi " in account emails. Falls back to a neutral greeting
+         * ("there") when the stored name fails Helper::is_safe_person_name().
+         *
+         * @param \WP_User|object|null $user User object with a display_name.
+         */
+        public static function get_safe_greeting_name($user): string
+        {
+        }
+        /**
+         * Whether StoreEngine's own register form / endpoint may create accounts.
+         * Needs WordPress' "Anyone can register" and the StoreEngine-only switch.
+         */
+        public static function is_registration_allowed(): bool
         {
         }
         /**
@@ -59505,6 +61912,93 @@ namespace {
      * shop card (hooked to after_product_loop_header_inner).
      */
     function storeengine_loop_card_enhancements()
+    {
+    }
+    /**
+     * "Save X%" for one price, or 0 when it is not on sale. A price is on sale
+     * when its compare-at price sits above its price.
+     *
+     * @param \StoreEngine\Classes\Price $price
+     */
+    function storeengine_get_price_sale_percent($price): int
+    {
+    }
+    /**
+     * Render "Save $X" for one price option: the markdown from the compare-at
+     * price plus whatever an auto-applied coupon takes off. Outputs nothing when
+     * there is neither, or when the saving is filtered off.
+     *
+     * @param \StoreEngine\Classes\Price $price
+     */
+    function storeengine_price_saving($price): void
+    {
+    }
+    /**
+     * The auto-apply percentage coupons this visitor is sure to get on a price,
+     * before anything is in the cart. Coupons with a condition that depends on
+     * the cart (minimum or maximum spend, categories, exclusions, email list)
+     * are skipped, so the product page never promises too much.
+     *
+     * @param \StoreEngine\Classes\Price $price
+     *
+     * @return \StoreEngine\Classes\Coupon[]
+     */
+    function storeengine_get_public_auto_coupons($price): array
+    {
+    }
+    /**
+     * The coupons that will be applied automatically to a one-time price, and
+     * the price after them. Several coupons add up, the same way the cart
+     * combines them. `regular` is the figure to cross out (the compare-at price
+     * when it is higher, otherwise the price) and `percent` is measured from it.
+     *
+     * @param \StoreEngine\Classes\Price $price
+     *
+     * @return array{coupons: \StoreEngine\Classes\Coupon[], regular: float, final: float, percent: int}|null
+     */
+    function storeengine_get_price_coupon_offer($price): ?array
+    {
+    }
+    /**
+     * A price as shown on the product page and shop cards. When a coupon will be applied
+     * automatically, the compare-at price (or the price, without one) is crossed
+     * out and followed by what the shopper pays; otherwise the given HTML is
+     * returned unchanged.
+     *
+     * @param \StoreEngine\Classes\Price $price
+     * @param string                      $html  The price's usual HTML.
+     */
+    function storeengine_single_price_html($price, string $html): string
+    {
+    }
+    /**
+     * The discount the badge should state for one price, matching the
+     * crossed-out price shown: with an auto-applied coupon it includes both the
+     * coupon and any compare-at markdown, otherwise the markdown alone.
+     *
+     * @param \StoreEngine\Classes\Price $price
+     */
+    function storeengine_get_price_badge_percent($price): int
+    {
+    }
+    /**
+     * Highest "Save X%" across a product's visible prices, or 0 when none is on
+     * sale.
+     *
+     * @param \StoreEngine\Classes\AbstractProduct|int|null $product Product,
+     *        product ID, or null to use the current loop/global product.
+     */
+    function storeengine_get_product_sale_percent($product = \null): int
+    {
+    }
+    /**
+     * Render the "Save X%" corner badge over a product thumbnail — the shop/
+     * archive grid and the single-product gallery. Outputs nothing when the
+     * product is not on sale, or when the badge is filtered off.
+     *
+     * @param \StoreEngine\Classes\AbstractProduct|int|null $product
+     */
+    function storeengine_product_sale_badge($product = \null): void
     {
     }
     function storeengine_product_loop_content()
