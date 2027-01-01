@@ -11545,6 +11545,12 @@ namespace StoreEngine\Addons\Invoice\Design {
         {
         }
         /**
+         * Previous due, this bill, what is payable with both, and what is left after what was paid on this bill.
+         */
+        protected static function account_figures(float $previous, float $current, float $current_due, callable $price): array
+        {
+        }
+        /**
          * Made-up order for previews and the editor canvas. Never reads or writes a document number.
          */
         public static function sample(string $type, int $item_count = 3): array
@@ -12094,6 +12100,10 @@ namespace StoreEngine\Addons\Invoice {
          * falling back to the created date.
          */
         public static function get_order_date(\StoreEngine\Classes\Order $order)
+        {
+        }
+        /** An order's UTC date in site time, so a sale after midnight is not printed under the day before. */
+        private static function site_date(\DateTimeInterface $gmt): \DateTimeInterface
         {
         }
         public static function generate_pdf(\StoreEngine\Classes\Order $order, string $document_type = 'invoice'): ?string
@@ -17003,6 +17013,17 @@ namespace StoreEngine\Addons\Paddle {
         {
         }
         /**
+         * Check an API key with Paddle, and say why when it is not accepted.
+         *
+         * @param string $api_key
+         * @param bool $is_live
+         *
+         * @return true|\WP_Error
+         */
+        public static function check_api_key(string $api_key, bool $is_live = false)
+        {
+        }
+        /**
          * Get Paddle amount to pay.
          * Amount is in cents, for some countries it needs to be multiplied by 1000.
          *
@@ -20760,6 +20781,9 @@ namespace StoreEngine\Addons\Stripe {
         protected function assert_token_ownership(\StoreEngine\Classes\PaymentTokens\PaymentToken $token, \StoreEngine\Classes\Order $order): void
         {
         }
+        private static function has_subscription_line(\StoreEngine\Classes\Order $order): bool
+        {
+        }
         /**
          * Native Stripe Billing checkout. Creates real Stripe subscriptions for the
          * order's StoreEngine subscriptions, charging each first invoice off-session
@@ -21040,6 +21064,12 @@ namespace StoreEngine\Classes {
          * @var string
          */
         protected string $primary_key = 'id';
+        /**
+         * Date props kept in UTC, besides those named `*_gmt`.
+         *
+         * @var string[]
+         */
+        protected array $utc_date_props = ['created_at', 'updated_at'];
         /**
          * Meta key to entity property keys.
          *
@@ -21525,6 +21555,17 @@ namespace StoreEngine\Classes {
          * @param string|int $value Value of the prop.
          */
         protected function set_date_prop(string $prop, $value)
+        {
+        }
+        /**
+         * Date object of a date prop. A date kept in UTC stays in UTC, so its clock and its timestamp both hold.
+         *
+         * @param string $prop Name of the prop.
+         * @param \DateTimeInterface|string|int $value Value of the prop.
+         *
+         * @throws \StoreEngine\Classes\Exceptions\StoreEngineException When the date cannot be read.
+         */
+        protected function read_date(string $prop, $value): \StoreEngine\Classes\StoreengineDatetime
         {
         }
         /**
@@ -27021,6 +27062,8 @@ namespace StoreEngine\Addons\Stripe {
     }
     final class StripeService
     {
+        /** Order meta: the last saved-card payment that was declined. */
+        private const META_DECLINED_INTENT = '_stripe_declined_intent_id';
         /**
          * Option storing on-demand Stripe Product ids, keyed by mode (live|test)
          * then by md5(name), so native-subscription line items can reference a real
@@ -27170,6 +27213,15 @@ namespace StoreEngine\Addons\Stripe {
          * @see self::create_checkout_payment_intent()
          */
         public function create_payment_intent(\StoreEngine\Classes\Order $order, ?float $amount = null, ?string $stripe_customer_id = null, ?string $payment_method_id = null, array $extra = [], string $idempotency_key = ''): \StoreEngine\Stripe\PaymentIntent
+        {
+        }
+        /**
+         * Remember the payment a bank clearly declined, so the next try of this order reaches the card.
+         *
+         * Only a payment Stripe reports as not taken counts, also when the bank wanted the customer's approval. After
+         * a timeout or a server error the money may have been taken: the next try must repeat the same request.
+         */
+        private static function remember_declined_intent(\StoreEngine\Classes\Order $order, \StoreEngine\Stripe\Exception\ApiErrorException $e): void
         {
         }
         //  public function create_payment_intent_and_charge_for_subscription( $subscription ): PaymentIntent {
@@ -29403,6 +29455,24 @@ namespace StoreEngine\Addons\Subscription\Classes {
         public function handle_subscription_payment($subscription_id)
         {
         }
+        /**
+         * An action that ran before its date is planned again for that date, so the event is not lost. Dates used to be
+         * read in the site's time zone, which queued actions up to 14 hours off.
+         *
+         * @param Subscription            $subscription Subscription.
+         * @param string                  $date_type    Date the action belongs to.
+         * @param \DateTimeInterface|null $date         That date now.
+         */
+        private function move_early_action(\StoreEngine\Addons\Subscription\Classes\Subscription $subscription, string $date_type, $date): void
+        {
+        }
+        /**
+         * Whether a renewal order was made for this period. Before dates were read as UTC, the same saved date was read in
+         * site time, and that moment named the period.
+         */
+        private static function is_same_period(int $period, int $billed_period): bool
+        {
+        }
         private function process_subscription_payment($subscription)
         {
         }
@@ -29531,6 +29601,7 @@ namespace StoreEngine\Addons\Subscription\Classes {
     }
     class Subscription extends \StoreEngine\Classes\Order
     {
+        protected array $utc_date_props = ['start_date', 'end_date', 'trial_end_date', 'next_payment_date', 'last_payment_date', 'cancelled_date', 'payment_retry_date'];
         public static array $whitelisted_status_list = [\StoreEngine\Utils\Constants::SUBSCRIPTION_STATUS_ACTIVE, \StoreEngine\Utils\Constants::SUBSCRIPTION_STATUS_PENDING, \StoreEngine\Utils\Constants::SUBSCRIPTION_STATUS_PENDING_PAYMENT, \StoreEngine\Utils\Constants::SUBSCRIPTION_STATUS_RENEWED, \StoreEngine\Utils\Constants::SUBSCRIPTION_STATUS_EXPIRED, \StoreEngine\Utils\Constants::SUBSCRIPTION_STATUS_ON_HOLD, \StoreEngine\Utils\Constants::SUBSCRIPTION_STATUS_DRAFT, \StoreEngine\Utils\Constants::SUBSCRIPTION_STATUS_ARCHIVE, \StoreEngine\Utils\Constants::SUBSCRIPTION_STATUS_CANCELLED];
         private ?array $cached_payment_count = null;
         protected string $object_type = 'subscription';
@@ -29866,6 +29937,12 @@ namespace StoreEngine\Addons\Subscription\Classes {
          * payment does not move: the time already paid for keeps running during a pause.
          */
         public function customer_can_resume(): bool
+        {
+        }
+        /**
+         * Whether the payment company itself charges every renewal (Stripe Billing, Paddle), so that the store must not.
+         */
+        public function is_billed_by_gateway(): bool
         {
         }
         /**
@@ -30537,9 +30614,10 @@ namespace StoreEngine\Addons\Subscription\Classes {
          * Unlike can_user_renew_early(), this does NOT require the payment method to
          * support `subscription_date_changes` (auto-charging a saved card). The
          * customer pays the early renewal order through the normal order-pay page, so
-         * it works for manual / offline subscriptions (COD, bank transfer, Paddle)
-         * too. Subscriptions that already need payment are excluded — that overdue
-         * case is handled by the existing "Pay now" action.
+         * it works for manual / offline subscriptions (COD, bank transfer) too,
+         * but not for those the payment company charges itself (Stripe Billing,
+         * Paddle). Subscriptions that already need payment are excluded — that
+         * overdue case is handled by the existing "Pay now" action.
          *
          * @param Subscription $subscription
          * @param int          $user_id
@@ -33301,6 +33379,35 @@ namespace StoreEngine\Admin {
         protected static function private_folders_status(): string
         {
         }
+        /** Ask the server now. See private_folders_status() for the answers. */
+        private static function ask_private_folders(): string
+        {
+        }
+        /**
+         * Close the folders with rules in the .htaccess file of the site, for a server that skips the file in the folders.
+         * Rules that do not help are taken out again.
+         *
+         * @return string What private_folders_status() has to answer now.
+         */
+        private static function close_from_root(): string
+        {
+        }
+        /**
+         * The private folders with a known address, without those inside another one: its rules cover them.
+         *
+         * @return array<string,string> Path => URL.
+         */
+        private static function outer_private_folders(): array
+        {
+        }
+        /**
+         * Whether the server shows visitors what is in a private folder.
+         *
+         * Asked for a new folder in it: the private folder itself has an empty index file, but not every folder below it.
+         */
+        private static function can_visitor_list(string $dir, string $url): bool
+        {
+        }
         /** @return bool|null Null when it could not be asked. */
         private static function can_visitor_read(string $dir, string $url): ?bool
         {
@@ -33308,7 +33415,7 @@ namespace StoreEngine\Admin {
         /**
          * The web server, as far as PHP is told. nginx and Caddy never read the files that close a folder.
          *
-         * @return string 'valet', 'nginx', 'caddy', 'apache', 'iis' or 'other'.
+         * @return string 'valet', 'nginx', 'caddy', 'apache', 'litespeed', 'iis' or 'other'.
          */
         private static function web_server(): string
         {
@@ -33805,7 +33912,29 @@ namespace StoreEngine\Admin {
         public static function add_opt_out_link($links)
         {
         }
+        /**
+         * While the setting "Delete all shop data when StoreEngine is deleted" is on,
+         * the SDK warns on every admin screen, and the deactivation popup offers to
+         * keep the data. Pro's popup uses it too. The texts are closures: this runs before translations may be loaded.
+         *
+         * On a network every shop decides in its own settings. There is no choice in
+         * the popup then: the Plugins screens name the sites that lose their data.
+         */
+        public static function data_removal_config(): array
+        {
+        }
         public static function load_sdk()
+        {
+        }
+        /**
+         * StoreEngine's own screens drop "admin_notices", so the SDK's warning is
+         * added to their notices.
+         *
+         * @param array[] $notices Notices for the StoreEngine admin app.
+         *
+         * @return array[]
+         */
+        public static function add_data_removal_notice(array $notices): array
         {
         }
     }
@@ -36906,6 +37035,20 @@ namespace StoreEngine\API {
          * @throws \StoreEngine\Classes\Exceptions\StoreEngineException
          */
         public function update_item($request)
+        {
+        }
+        /**
+         * Save what was sent for an order.
+         *
+         * @param \StoreEngine\Classes\Order $order          The order.
+         * @param array            $body           What was sent.
+         * @param \WP_REST_Request  $request        The request.
+         * @param array|null       $previous_order Set when this enters an order from the past.
+         *
+         * @return \WP_REST_Response|\WP_Error
+         * @throws \StoreEngine\Classes\Exceptions\StoreEngineException
+         */
+        private function apply_update($order, array $body, $request, ?array $previous_order = null)
         {
         }
         /**
@@ -45096,8 +45239,27 @@ namespace StoreEngine\Classes {
     final class DataEraser
     {
         /** Separate plugins that share our prefix and keep their own data. */
-        private const NOT_OURS = ['storeengine_erp', 'storeengine_payments_', 'storeengine_connectors_', 'storeengine_freemius_', 'storeengine_appsumo_', 'storeengine_pos_cloud_', 'storeengine_cloud_'];
-        private const UPLOAD_FOLDERS = ['storeengine_uploads', 'storeengine-logs', 'storeengine-assets', 'storeengine-product-options', 'storeengine-pos-private'];
+        private const NOT_OURS = [
+            'storeengine_erp',
+            'storeengine_payments_',
+            'storeengine_mollie_',
+            // Saved customers of the Payments plugin.
+            'storeengine_shiprocket_',
+            // Connectors plugin.
+            'storeengine_connectors_',
+            'storeengine_freemius_',
+            'storeengine_fs_map',
+            'storeengine_fs_payments',
+            'storeengine_fs_plans',
+            'storeengine_fs_records',
+            'storeengine_fs_users',
+            'storeengine_appsumo_',
+            'storeengine_pos_cloud_',
+            'storeengine_cloud_',
+        ];
+        /** WordPress puts the table prefix in front of these, and that can be "storeengine_". Without them nobody could log in. */
+        private const CORE_NAMES = '/_(user_roles|capabilities|user_level|user-settings|user-settings-time|persisted_preferences|dashboard_quick_press_last_post_id|media_library_mode)$/';
+        private const UPLOAD_FOLDERS = ['storeengine_uploads', 'storeengine-logs', 'storeengine-assets', 'storeengine-product-options', 'storeengine-pos-private', 'storeengine-free-versions'];
         /**
          * Whether this site's owner chose to delete everything.
          */
@@ -45106,8 +45268,61 @@ namespace StoreEngine\Classes {
         }
         /**
          * Every site of the network decides for itself.
+         *
+         * @param string $folder Folder of the plugin that is being deleted.
          */
-        public static function uninstall(): void
+        public static function uninstall(string $folder): void
+        {
+        }
+        /**
+         * WP-CLI can delete Pro and this plugin in one run. Pro's hooks are still
+         * registered then, but its files are gone: calling one would stop the
+         * deletion halfway.
+         */
+        private static function drop_dead_hooks(): void
+        {
+        }
+        /** @param mixed $callback Callback of a hook. */
+        private static function is_dead($callback): bool
+        {
+        }
+        /**
+         * Whether another copy of the plugin is installed, such as an older version
+         * in its own folder. The data is still in use then.
+         *
+         * @param string $folder Folder of the copy that is being deleted.
+         */
+        private static function has_other_copy(string $folder): bool
+        {
+        }
+        /**
+         * @param int[]    $sites Site IDs.
+         * @param callable $task  Runs on each of them.
+         */
+        private static function on_sites(array $sites, callable $task): void
+        {
+        }
+        /** @return int[] */
+        private static function all_sites(): array
+        {
+        }
+        private static function is_cli(): bool
+        {
+        }
+        /**
+         * Sites that lose their data when the plugin is deleted: one uninstall is
+         * for the whole network.
+         *
+         * @return int[]
+         */
+        public static function wanted_sites(): array
+        {
+        }
+        /**
+         * WP-CLI shows neither the notice nor the deactivation popup, and uninstalls
+         * without asking. So it is told while the plugin is being deactivated.
+         */
+        public static function warn_on_cli(): void
         {
         }
         private static function erase_site(): void
@@ -45123,6 +45338,18 @@ namespace StoreEngine\Classes {
         {
         }
         private static function erase_tables(): void
+        {
+        }
+        /**
+         * Another WordPress in this database can have a prefix that starts like our
+         * tables, such as "wp_storeengine_". Nothing with its prefix is touched, even
+         * if tables of ours are left then.
+         *
+         * @param string[] $tables Tables that start like ours.
+         *
+         * @return string[] Prefixes.
+         */
+        private static function other_installs(array $tables): array
         {
         }
         private static function erase_roles(): void
@@ -50550,6 +50777,29 @@ namespace StoreEngine\Classes {
         {
         }
     }
+    final class PreviousOrder
+    {
+        /** What had been paid when a previous order with money still owed was entered. */
+        const META_PAID = '_storeengine_paid_amount';
+        /** The order's goods were not taken off the shelf and must not be. */
+        const META_KEEP_STOCK = '_storeengine_keep_stock';
+        /**
+         * Refuse a bad request before the order is placed. It stays a draft, so it can be corrected and sent again.
+         *
+         * @throws \StoreEngine\Classes\Exceptions\StoreEngineException
+         */
+        public static function check(\StoreEngine\Classes\Order $order, array $data): float
+        {
+        }
+        /**
+         * Place the saved, calculated draft as a completed order of the past.
+         *
+         * @throws \StoreEngine\Classes\Exceptions\StoreEngineException
+         */
+        public static function place(\StoreEngine\Classes\Order $order, array $data): void
+        {
+        }
+    }
     /**
      * @method array<Price> get_results()
      * @method Price next_result()
@@ -50565,6 +50815,46 @@ namespace StoreEngine\Classes {
         protected string $order = 'ASC';
         protected string $returnType = \StoreEngine\Classes\Price::class;
         // phpcs:ignore WordPress.NamingConventions.ValidVariableName.PropertyNotSnakeCase
+    }
+    final class PriceOverride
+    {
+        const META_PRICE = '_pos_price_override';
+        const META_ORIGINAL = '_pos_price_original';
+        /** Unit price an offline till really charged, when the store would price the line differently now. */
+        const META_CHARGED = '_pos_price_charged';
+        /** A discount on the line: percent off, or an amount off each unit. */
+        const META_DISCOUNT_PERCENT = '_pos_discount_percent';
+        const META_DISCOUNT_AMOUNT = '_pos_discount_amount';
+        /** Set once every order damaged before this fix has been put right. */
+        const OPTION_REPAIRED = 'storeengine_price_override_repaired';
+        const BATCH = 100;
+        /** The line's total at the typed price, or null when nothing was typed over. */
+        public static function line_total($item): ?float
+        {
+        }
+        /**
+         * The line's total as the till sold it (price charged offline, typed price or line discount), or null for a line sold
+         * at its normal price. Worked out per unit the way the till does it, so a changed quantity keeps the discount.
+         */
+        public static function sold_total($item): ?float
+        {
+        }
+        /**
+         * Orders saved again from the admin before this fix lost the typed price: the line reads catalog total = subtotal,
+         * while the price on the line still says what was charged. Put those back, a batch at a time.
+         */
+        public static function maybe_repair(): void
+        {
+        }
+        /**
+         * Put one order right, completely or not at all.
+         *
+         * @return bool Whether the order was changed.
+         * @throws \Throwable When the order could not be recalculated. Nothing is changed then.
+         */
+        public static function repair(int $order_id): bool
+        {
+        }
     }
     class Price extends \StoreEngine\Classes\AbstractEntity
     {
@@ -52350,6 +52640,53 @@ namespace StoreEngine\Classes {
          * without `manage_storeengine_settings`. Idempotent via `storeengine_role_migration_v5`.
          */
         public static function migrate_caps_v5(): void
+        {
+        }
+    }
+    class RootRules
+    {
+        private const MARKER = 'StoreEngine private folders';
+        /**
+         * Add the rules for these folders. Rules that are there, such as those of other sites of a network, stay.
+         *
+         * @param string[] $folders Full paths.
+         *
+         * @return bool Whether all the rules are in the file now.
+         */
+        public static function add(array $folders): bool
+        {
+        }
+        /** @param string[]|null $folders Full paths. Null for all rules. */
+        public static function remove(?array $folders = null): void
+        {
+        }
+        /** @param string[] $folders Full paths. */
+        public static function has(array $folders): bool
+        {
+        }
+        /**
+         * One rule for each folder below the folder of the site.
+         *
+         * @param string[] $folders Full paths.
+         *
+         * @return string[]
+         */
+        public static function rules(array $folders): array
+        {
+        }
+        /** @param string[] $rules */
+        public static function block(array $rules): string
+        {
+        }
+        private static function file(): string
+        {
+        }
+        /** @return string[] The rules in the file now. */
+        private static function current(): array
+        {
+        }
+        /** @param string[] $rules None takes the whole block out. */
+        private static function write(array $rules): bool
         {
         }
     }
@@ -62753,6 +63090,15 @@ namespace StoreEngine\Reports {
         public static function table(string $id, string $title, array $columns, array $rows, array $extra = []): array
         {
         }
+        /**
+         * A table's totals row: the money columns added up over every row, not only the page being shown. Pass it as
+         * the `footer` extra of table().
+         *
+         * @return array<string,mixed> Column key => value.
+         */
+        public static function footer_totals(array $columns, array $rows): array
+        {
+        }
         public static function chart(string $id, string $title, string $type, array $labels, array $datasets, array $extra = []): array
         {
         }
@@ -62898,10 +63244,10 @@ namespace StoreEngine\Reports {
     {
         const LOCK_NAME = 'storeengine_reports_rebuild';
         /**
-         * Bumped when the shape of the aggregated rows changes; a site whose data
+         * Bumped when the shape or the meaning of the aggregated rows changes; a site whose data
          * was built by an older version gets a fresh backfill.
          */
-        const DATA_VERSION = 4;
+        const DATA_VERSION = 5;
         /**
          * Order statuses that count as revenue.
          */
@@ -63626,6 +63972,8 @@ namespace StoreEngine\Reports\Tabs {
          * Cap per table so a wide range can't produce an unbounded page.
          */
         const ROW_LIMIT = 2000;
+        /** The invoice and expense lists are accounts: a printout may not quietly lose rows, so their cap is far out of reach. */
+        const LIST_LIMIT = 50000;
         public function get_id(): string
         {
         }
@@ -63661,6 +64009,9 @@ namespace StoreEngine\Reports\Tabs {
         /**
          * Stock movements grouped by day, product, reason and direction.
          *
+         * The lots a sale drew from are logged next to the sale itself, so those lines are left out: they are the same units.
+         * A lot line for goods put back counts only where nothing else recorded the return.
+         *
          * @return array<int,array{date:string,dir:string,type:string,reason:string,location_id:int,product_id:int,variation_id:int,name:string,qty:float,moves:int}>
          */
         protected function stock_rows(\StoreEngine\Reports\Params $params): array
@@ -63691,6 +64042,14 @@ namespace StoreEngine\Reports\Tabs {
          * @return array<int,array{date:string,dir:string,source:string,label:string,count:int,amount:float}>
          */
         protected function money_rows(\StoreEngine\Reports\Params $params): array
+        {
+        }
+        /**
+         * Previous orders entered with money still owed: the part not received comes off "Money in" on the order's day,
+         * and is added back on the day it is marked paid. Orders whose due is on a customer account are left to the
+         * addon that keeps the account.
+         */
+        protected function not_received_rows(\StoreEngine\Reports\Params $params): array
         {
         }
         // ── Blocks ───────────────────────────────────────────────────────────────
@@ -63816,6 +64175,22 @@ namespace StoreEngine\Reports\Tabs {
         {
         }
         /**
+         * Orders that are not an invoice: nothing was sold, or (pending payment) an online checkout nobody paid.
+         */
+        const NOT_INVOICED = ['trash', 'cancelled', 'failed', 'payment_failed', 'draft', 'auto-draft', 'quotation', 'pending_payment'];
+        /**
+         * One row per invoice with what was received and what is still due today. Shared by the invoice list, the due
+         * list and the till's copies of both.
+         *
+         * @param bool $due_only    Only invoices with something still to collect.
+         * @param int  $customer_id Only this customer's invoices, 0 for everyone's.
+         *
+         * @return array<int,array<string,mixed>>
+         */
+        public static function invoice_rows(string $from, string $to, string $currency, bool $due_only = false, int $customer_id = 0): array
+        {
+        }
+        /**
          * Every invoice of the period: number, customer and amount, oldest first.
          *
          * Cancelled, failed and never-finished orders are not invoices and stay out.
@@ -63833,6 +64208,38 @@ namespace StoreEngine\Reports\Tabs {
         {
         }
         protected function money_table(string $id, string $title, string $dir, array $money): array
+        {
+        }
+    }
+    class Dues extends \StoreEngine\Reports\AbstractReport
+    {
+        public function get_id(): string
+        {
+        }
+        public function get_label(): string
+        {
+        }
+        public function get_hidden_filters(): array
+        {
+        }
+        protected function is_cacheable(): bool
+        {
+        }
+        /**
+         * The one key an account is grouped under: the registered customer, else the guest's phone, email or name.
+         */
+        public static function customer_key(array $row): string
+        {
+        }
+        /**
+         * Both halves of the list, as data.
+         *
+         * @return array{invoices:array<int,array<string,mixed>>,customers:array<int,array<string,mixed>>}
+         */
+        public static function lists(string $currency): array
+        {
+        }
+        protected function build(\StoreEngine\Reports\Params $params): array
         {
         }
     }
@@ -67138,6 +67545,30 @@ namespace StoreEngine\Utils {
         {
         }
         /**
+         * Convert a date that is kept in UTC to a StoreengineDatetime in the UTC time zone.
+         *
+         * Like string_to_datetime(), but a string without a time zone is UTC, not site time. Both the clock the result
+         * shows and its timestamp are right; use toLocal() to show it to people.
+         *
+         * @param \DateTimeInterface|string|int $value Date object, timestamp or date string.
+         *
+         * @return \StoreEngine\Classes\StoreengineDatetime
+         * @throws \StoreEngine\Classes\Exceptions\StoreEngineException When the date cannot be read.
+         */
+        public static function string_to_utc_datetime($value): \StoreEngine\Classes\StoreengineDatetime
+        {
+        }
+        /**
+         * The UTC date-time held by an order's `*_gmt` prop.
+         *
+         * @param \DateTimeInterface $date Value of a `get_*_gmt()` getter.
+         *
+         * @return string UTC date-time, Y-m-d H:i:s.
+         */
+        public static function gmt_prop_to_mysql(\DateTimeInterface $date): string
+        {
+        }
+        /**
          * Take a date in the form of a timestamp, MySQL date/time string or DateTime object (or perhaps
          * a date-time object) and create a StoreengineDatetime object.
          *
@@ -69674,6 +70105,13 @@ namespace StoreEngine\Utils {
         {
         }
         public static function has_subscription(\StoreEngine\Classes\Order $order): bool
+        {
+        }
+        /**
+         * Whether the card paying this existing order is charged again later (renewals, installments), so it has to be
+         * kept on file. The payment page and the payment itself must agree, or Stripe refuses it.
+         */
+        public static function must_save_card(\StoreEngine\Classes\Order $order): bool
         {
         }
         /**
